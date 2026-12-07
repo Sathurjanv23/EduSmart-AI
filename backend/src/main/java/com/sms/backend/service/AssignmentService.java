@@ -16,6 +16,7 @@ import com.sms.backend.model.TeacherProfile;
 import com.sms.backend.repository.AssignmentRepository;
 import com.sms.backend.repository.TeacherProfileRepository;
 import com.sms.backend.security.AcademicAccessService;
+import com.sms.backend.security.TenantContext;
 import com.sms.backend.security.UploadReferenceValidator;
 
 @Service
@@ -35,6 +36,7 @@ public class AssignmentService {
 
     public Assignment createAssignment(AssignmentDTO dto, String createdBy) {
         Assignment assignment = new Assignment();
+        assignment.setSchoolId(TenantContext.getSchoolId());
         apply(assignment, dto);
         assignment.setCreatedBy(createdBy);
         assignment.setStatus("ACTIVE");
@@ -44,8 +46,11 @@ public class AssignmentService {
     }
 
     public List<Assignment> getVisibleAssignments(Authentication authentication) {
+        String schoolId = TenantContext.getSchoolId();
         if (accessService.hasAuthority(authentication, "ADMIN")) {
-            return assignmentRepository.findAll();
+            return schoolId != null
+                    ? assignmentRepository.findBySchoolId(schoolId)
+                    : assignmentRepository.findAll();
         }
         if (accessService.hasAuthority(authentication, "TEACHER")) {
             TeacherProfile profile = teacherProfileRepository.findByEmail(authentication.getName())
@@ -75,10 +80,18 @@ public class AssignmentService {
     }
 
     public List<Assignment> getAssignmentsByClass(String classId) {
-        return assignmentRepository.findByClassId(classId);
+        String schoolId = TenantContext.getSchoolId();
+        return schoolId != null
+                ? assignmentRepository.findByClassIdAndSchoolId(classId, schoolId)
+                : assignmentRepository.findByClassId(classId);
     }
 
     public Assignment requireById(String id) {
+        String schoolId = TenantContext.getSchoolId();
+        if (schoolId != null) {
+            return assignmentRepository.findByIdAndSchoolId(id, schoolId)
+                    .orElseThrow(() -> ApiException.notFound("Assignment"));
+        }
         return assignmentRepository.findById(id).orElseThrow(() -> ApiException.notFound("Assignment"));
     }
 

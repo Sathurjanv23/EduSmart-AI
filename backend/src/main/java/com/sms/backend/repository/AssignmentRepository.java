@@ -5,10 +5,17 @@ import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface AssignmentRepository extends MongoRepository<Assignment, String> {
+    Optional<Assignment> findByIdAndSchoolId(String id, String schoolId);
+
+    List<Assignment> findBySchoolId(String schoolId);
+
     List<Assignment> findByClassId(String classId);
+
+    List<Assignment> findByClassIdAndSchoolId(String classId, String schoolId);
 
     List<Assignment> findByClassIdAndStatus(String classId, String status);
 

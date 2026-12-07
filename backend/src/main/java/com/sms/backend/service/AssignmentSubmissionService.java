@@ -7,6 +7,8 @@ import org.springframework.stereotype.Service;
 
 import com.sms.backend.dto.AssignmentSubmissionDTO;
 import com.sms.backend.dto.AssignmentSubmissionViewDTO;
+import com.sms.backend.dto.PublishAssignmentGradesRequest;
+import com.sms.backend.dto.PublishAssignmentGradesResponse;
 import com.sms.backend.exception.ApiException;
 import com.sms.backend.model.Assignment;
 import com.sms.backend.model.AssignmentSubmission;
@@ -144,5 +146,89 @@ public class AssignmentSubmissionService {
         submission.setStatus("GRADED");
         submission.setUpdatedAt(now);
         return submissionRepository.save(submission);
+    }
+
+    /**
+     * Publishes graded assignment submissions for an assignment.
+     * Supports idempotent retries, explicit partial publication, and audit history.
+     */
+    public PublishAssignmentGradesResponse publishAssignmentGrades(
+            PublishAssignmentGradesRequest request,
+            String publishedBy) {
+        Assignment assignment = assignmentService.requireById(request.assignmentId());
+
+        List<AssignmentSubmission> candidates;
+        if (request.submissionIds() != null && !request.submissionIds().isEmpty()) {
+            candidates = new java.util.ArrayList<>();
+            for (String subId : request.submissionIds()) {
+                AssignmentSubmission sub = requireById(subId);
+                if (!assignment.getId().equals(sub.getAssignmentId())) {
+                    throw ApiException.badRequest("CONTEXT_MISMATCH",
+                            "Submission " + subId + " does not belong to assignment " + assignment.getId());
+                }
+                candidates.add(sub);
+            }
+        } else {
+            candidates = submissionRepository.findByAssignmentId(assignment.getId());
+        }
+
+        if (candidates.isEmpty()) {
+            throw ApiException.badRequest("NO_SUBMISSIONS_TO_PUBLISH",
+                    "No submissions found to publish for this assignment.");
+        }
+
+        List<AssignmentSubmission> toPublish = new java.util.ArrayList<>();
+        List<AssignmentSubmission> alreadyPublished = new java.util.ArrayList<>();
+        int ungradedCount = 0;
+
+        for (AssignmentSubmission sub : candidates) {
+            if ("PUBLISHED".equals(sub.getStatus()) || sub.isPublished()) {
+                alreadyPublished.add(sub);
+            } else if ("GRADED".equals(sub.getStatus()) && sub.getMarksObtained() != null) {
+                toPublish.add(sub);
+            } else {
+                ungradedCount++;
+            }
+        }
+
+        if (!request.allowPartial() && ungradedCount > 0) {
+            throw ApiException.badRequest("INCOMPLETE_GRADING",
+                    "Cannot publish: " + ungradedCount + " submission(s) are not yet graded. "
+                            + "Complete all grading or enable partial publication.");
+        }
+
+        if (toPublish.isEmpty() && alreadyPublished.isEmpty()) {
+            throw ApiException.badRequest("NO_GRADED_SUBMISSIONS",
+                    "No graded submissions are ready to publish.");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        for (AssignmentSubmission sub : toPublish) {
+            sub.setStatus("PUBLISHED");
+            sub.setPublished(true);
+            sub.setPublishedAt(now);
+            sub.setPublishedBy(publishedBy);
+            sub.setUpdatedAt(now);
+            sub.getGradingHistory().add(new AssignmentSubmission.GradingHistoryEntry(
+                    "PUBLISHED", "PUBLISHED", sub.getMarksObtained(), sub.getFeedback(), publishedBy, now));
+        }
+
+        if (!toPublish.isEmpty()) {
+            submissionRepository.saveAll(toPublish);
+        }
+
+        String summary = toPublish.isEmpty()
+                ? "All targeted submissions are already published."
+                : "Successfully published grades for " + toPublish.size() + " submission(s).";
+
+        return new PublishAssignmentGradesResponse(
+                assignment.getId(),
+                toPublish.size(),
+                alreadyPublished.size(),
+                candidates.size(),
+                toPublish.stream().map(AssignmentSubmission::getId).toList(),
+                alreadyPublished.stream().map(AssignmentSubmission::getId).toList(),
+                summary
+        );
     }
 }

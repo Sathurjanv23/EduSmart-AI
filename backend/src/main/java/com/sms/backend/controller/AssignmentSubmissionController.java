@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.sms.backend.dto.AssignmentSubmissionDTO;
 import com.sms.backend.dto.AssignmentSubmissionViewDTO;
 import com.sms.backend.dto.GradeSubmissionRequest;
+import com.sms.backend.dto.PublishAssignmentGradesRequest;
+import com.sms.backend.dto.PublishAssignmentGradesResponse;
 import com.sms.backend.exception.ApiException;
 import com.sms.backend.model.Assignment;
 import com.sms.backend.model.AssignmentSubmission;
@@ -152,6 +154,16 @@ public class AssignmentSubmissionController {
         accessService.requireTeacherClass(authentication, assignment.getClassId());
         accessService.requireTeacherSubject(authentication, assignment.getSubject());
         return submissionService.gradeSubmission(id, request.marks(), request.feedback(), authentication.getName());
+    }
+
+    @PostMapping("/publish")
+    public PublishAssignmentGradesResponse publishGrades(
+            @Valid @RequestBody PublishAssignmentGradesRequest request,
+            Authentication authentication) {
+        Assignment assignment = assignmentService.requireById(request.assignmentId());
+        accessService.requireTeacherClass(authentication, assignment.getClassId());
+        accessService.requireTeacherSubject(authentication, assignment.getSubject());
+        return submissionService.publishAssignmentGrades(request, authentication.getName());
     }
 
     private void forbidTeacherStudentWideListing(Authentication authentication) {

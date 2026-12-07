@@ -4,9 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +18,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.sms.backend.dto.AssignmentSubmissionDTO;
+import com.sms.backend.dto.PublishAssignmentGradesRequest;
+import com.sms.backend.dto.PublishAssignmentGradesResponse;
 import com.sms.backend.exception.ApiException;
 import com.sms.backend.model.Assignment;
 import com.sms.backend.model.AssignmentSubmission;
@@ -185,6 +189,86 @@ class AssignmentSubmissionServiceTest {
 
         ApiException ex = assertThrows(ApiException.class, () -> service.markUnderReview("submission-2"));
         assertEquals("INVALID_STATUS_TRANSITION", ex.getCode());
+    }
+
+    @Test
+    void publishAssignmentGradesCompleteRosterSucceeds() {
+        Assignment assignment = assignment();
+        AssignmentSubmission sub1 = new AssignmentSubmission();
+        sub1.setId("sub-1");
+        sub1.setAssignmentId("assignment-1");
+        sub1.setStatus("GRADED");
+        sub1.setMarksObtained(90);
+        sub1.setFeedback("Great");
+
+        when(assignmentService.requireById("assignment-1")).thenReturn(assignment);
+        when(repository.findByAssignmentId("assignment-1")).thenReturn(List.of(sub1));
+
+        PublishAssignmentGradesResponse response = service.publishAssignmentGrades(
+                new PublishAssignmentGradesRequest("assignment-1", null, false),
+                "teacher@school.edu"
+        );
+
+        assertEquals(1, response.publishedCount());
+        assertEquals(0, response.alreadyPublishedCount());
+        assertEquals("PUBLISHED", sub1.getStatus());
+        assertEquals(true, sub1.isPublished());
+        assertEquals("teacher@school.edu", sub1.getPublishedBy());
+        assertNotNull(sub1.getPublishedAt());
+        verify(repository).saveAll(any());
+    }
+
+    @Test
+    void publishAssignmentGradesRejectsIncompleteUnlessAllowPartial() {
+        Assignment assignment = assignment();
+        AssignmentSubmission graded = new AssignmentSubmission();
+        graded.setId("sub-1");
+        graded.setAssignmentId("assignment-1");
+        graded.setStatus("GRADED");
+        graded.setMarksObtained(85);
+
+        AssignmentSubmission ungraded = new AssignmentSubmission();
+        ungraded.setId("sub-2");
+        ungraded.setAssignmentId("assignment-1");
+        ungraded.setStatus("SUBMITTED");
+
+        when(assignmentService.requireById("assignment-1")).thenReturn(assignment);
+        when(repository.findByAssignmentId("assignment-1")).thenReturn(List.of(graded, ungraded));
+
+        ApiException ex = assertThrows(ApiException.class, () -> service.publishAssignmentGrades(
+                new PublishAssignmentGradesRequest("assignment-1", null, false),
+                "teacher@school.edu"
+        ));
+        assertEquals("INCOMPLETE_GRADING", ex.getCode());
+
+        PublishAssignmentGradesResponse partial = service.publishAssignmentGrades(
+                new PublishAssignmentGradesRequest("assignment-1", null, true),
+                "teacher@school.edu"
+        );
+        assertEquals(1, partial.publishedCount());
+        assertEquals("PUBLISHED", graded.getStatus());
+        assertEquals("SUBMITTED", ungraded.getStatus());
+    }
+
+    @Test
+    void publishAssignmentGradesIsIdempotentOnRetry() {
+        Assignment assignment = assignment();
+        AssignmentSubmission already = new AssignmentSubmission();
+        already.setId("sub-1");
+        already.setAssignmentId("assignment-1");
+        already.setStatus("PUBLISHED");
+        already.setPublished(true);
+        already.setMarksObtained(88);
+
+        when(assignmentService.requireById("assignment-1")).thenReturn(assignment);
+        when(repository.findByAssignmentId("assignment-1")).thenReturn(List.of(already));
+
+        PublishAssignmentGradesResponse response = service.publishAssignmentGrades(
+                new PublishAssignmentGradesRequest("assignment-1", null, false),
+                "teacher@school.edu"
+        );
+        assertEquals(0, response.publishedCount());
+        assertEquals(1, response.alreadyPublishedCount());
     }
 
     private Assignment assignment() {

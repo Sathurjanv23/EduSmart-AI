@@ -19,6 +19,9 @@ public class Attendance {
     private String id;
 
     @Indexed
+    private String schoolId;
+
+    @Indexed
     private String studentId;
     @Indexed
     private String classId;
@@ -144,4 +147,6 @@ public class Attendance {
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+    public String getSchoolId() { return schoolId; }
+    public void setSchoolId(String schoolId) { this.schoolId = schoolId; }
 }

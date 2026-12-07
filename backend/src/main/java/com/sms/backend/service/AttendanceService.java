@@ -12,6 +12,7 @@ import com.sms.backend.model.Attendance;
 import com.sms.backend.model.Student;
 import com.sms.backend.repository.AttendanceRepository;
 import com.sms.backend.repository.StudentRepository;
+import com.sms.backend.security.TenantContext;
 import com.sms.backend.util.QRCodeUtil;
 
 @Service
@@ -30,7 +31,10 @@ public class AttendanceService {
         if (dto.getAttendanceDate().isAfter(LocalDate.now())) {
             throw ApiException.badRequest("INVALID_ATTENDANCE_DATE", "Attendance cannot be recorded for a future date");
         }
-        Student student = studentRepository.findById(dto.getStudentId())
+        String schoolId = TenantContext.getSchoolId();
+        Student student = (schoolId != null
+                ? studentRepository.findByIdAndSchoolId(dto.getStudentId(), schoolId)
+                : studentRepository.findById(dto.getStudentId()))
                 .orElseThrow(() -> ApiException.notFound("Student"));
         if (!dto.getClassId().equals(student.getStudentClass())) {
             throw ApiException.badRequest("CLASS_MISMATCH", "Student is not enrolled in the selected class");
@@ -43,6 +47,7 @@ public class AttendanceService {
                     created.setCreatedAt(now);
                     return created;
                 });
+        attendance.setSchoolId(schoolId);
         attendance.setStudentId(student.getId());
         attendance.setClassId(dto.getClassId());
         attendance.setAttendanceDate(dto.getAttendanceDate());
@@ -64,21 +69,32 @@ public class AttendanceService {
     }
 
     public List<Attendance> getAllAttendance() {
-        return attendanceRepository.findAll();
+        String schoolId = TenantContext.getSchoolId();
+        return schoolId != null ? attendanceRepository.findBySchoolId(schoolId) : attendanceRepository.findAll();
     }
 
     public List<Attendance> getAttendanceByStudentId(String studentId) {
-        return attendanceRepository.findByStudentId(studentId);
+        String schoolId = TenantContext.getSchoolId();
+        return schoolId != null
+                ? attendanceRepository.findByStudentIdAndSchoolId(studentId, schoolId)
+                : attendanceRepository.findByStudentId(studentId);
     }
 
     public List<Attendance> getAttendanceByClassAndDate(String classId, LocalDate attendanceDate) {
-        List<Attendance> existing = attendanceRepository.findByClassIdAndAttendanceDate(classId, attendanceDate);
+        String schoolId = TenantContext.getSchoolId();
+        List<Attendance> existing = schoolId != null
+                ? attendanceRepository.findByClassIdAndAttendanceDateAndSchoolId(classId, attendanceDate, schoolId)
+                : attendanceRepository.findByClassIdAndAttendanceDate(classId, attendanceDate);
         if (!existing.isEmpty()) {
             return existing;
         }
-        return studentRepository.findByStudentClass(classId).stream().map(student -> {
+        List<Student> students = schoolId != null
+                ? studentRepository.findByStudentClassAndSchoolId(classId, schoolId)
+                : studentRepository.findByStudentClass(classId);
+        return students.stream().map(student -> {
             Attendance attendance = new Attendance();
-            attendance.setStudentId(student.getId());
+            attendance.setSchoolId(schoolId);
+        attendance.setStudentId(student.getId());
             attendance.setClassId(classId);
             attendance.setAttendanceDate(attendanceDate);
             attendance.setDate(attendanceDate.toString());

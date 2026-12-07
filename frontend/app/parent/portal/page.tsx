@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bell, BookOpenCheck, CalendarCheck, Users } from "lucide-react";
 import { getAllAnnouncements } from "@/app/services/announcementService";
-import { getAssignmentsByStudent } from "@/app/services/assignmentService";
+import { getAssignmentsByStudent, getStudentSubmissions } from "@/app/services/assignmentService";
 import { getAttendanceByStudent } from "@/app/services/attendanceService";
 import { getMarksByStudent } from "@/app/services/marksService";
 import { getParentChildren } from "@/app/services/studentService";
-import { Announcement, Assignment, AttendanceRecord, MarkRecord, Student } from "@/app/types/api";
+import { Announcement, Assignment, AssignmentSubmission, AttendanceRecord, MarkRecord, Student } from "@/app/types/api";
 import { EmptyState, ErrorState, LoadingState } from "@/components/AsyncState";
 import AcademicResultsView from "@/components/academic/AcademicResultsView";
 
@@ -20,6 +20,7 @@ export default function ParentPortalPage() {
   const [marks, setMarks] = useState<MarkRecord[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [submissions, setSubmissions] = useState<AssignmentSubmission[]>([]);
   const [tab, setTab] = useState<Tab>("attendance");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -52,6 +53,7 @@ export default function ParentPortalPage() {
     setAttendance([]);
     setMarks([]);
     setAssignments([]);
+    setSubmissions([]);
     setError("");
     setLoading(true);
 
@@ -61,14 +63,16 @@ export default function ParentPortalPage() {
       getAttendanceByStudent(selectedId),
       getMarksByStudent(selectedId),
       getAssignmentsByStudent(selectedId),
+      getStudentSubmissions(selectedId),
       getAllAnnouncements(),
     ])
-      .then(([attendanceData, marksData, assignmentData, announcementData]) => {
+      .then(([attendanceData, marksData, assignmentData, submissionData, announcementData]) => {
         // Discard stale response if a newer child selection has been initiated
         if (currentSeq !== requestSeq.current) return;
         setAttendance(attendanceData);
         setMarks(marksData);
         setAssignments(assignmentData);
+        setSubmissions(submissionData);
         setAnnouncements(announcementData);
       })
       .catch((unknownError: unknown) => {
@@ -215,7 +219,7 @@ export default function ParentPortalPage() {
                       />
                     )
                   ) : tab === "assignments" ? (
-                    <AssignmentList assignments={assignments} />
+                    <AssignmentList assignments={assignments} submissions={submissions} />
                   ) : (
                     <AnnouncementList announcements={announcements} />
                   )}
@@ -297,7 +301,13 @@ function AttendanceTable({ records }: { records: AttendanceRecord[] }) {
   );
 }
 
-function AssignmentList({ assignments }: { assignments: Assignment[] }) {
+function AssignmentList({
+  assignments,
+  submissions,
+}: {
+  assignments: Assignment[];
+  submissions: AssignmentSubmission[];
+}) {
   if (!assignments.length) {
     return (
       <EmptyState
@@ -307,27 +317,56 @@ function AssignmentList({ assignments }: { assignments: Assignment[] }) {
     );
   }
 
+  const byAssignment = new Map(submissions.map((s) => [s.assignmentId, s]));
+
   return (
     <div className="space-y-3">
-      {assignments.map((assignment) => (
-        <article
-          key={assignment.id}
-          className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
-        >
-          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-            <div>
-              <span className="rounded-full bg-purple-50 px-2.5 py-0.5 text-[11px] font-bold text-purple-700 dark:bg-purple-950/60 dark:text-purple-300">
-                {assignment.subject}
-              </span>
-              <h3 className="mt-1 font-bold text-slate-900 dark:text-white">{assignment.title}</h3>
+      {assignments.map((assignment) => {
+        const sub = byAssignment.get(assignment.id);
+        const isPublished = Boolean(sub && (sub.status === "PUBLISHED" || sub.published));
+        const pct =
+          isPublished && sub?.marksObtained !== undefined && assignment.maxMarks > 0
+            ? Math.round((sub.marksObtained / assignment.maxMarks) * 100)
+            : null;
+
+        return (
+          <article
+            key={assignment.id}
+            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+          >
+            <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+              <div>
+                <span className="rounded-full bg-purple-50 px-2.5 py-0.5 text-[11px] font-bold text-purple-700 dark:bg-purple-950/60 dark:text-purple-300">
+                  {assignment.subject}
+                </span>
+                <h3 className="mt-1 font-bold text-slate-900 dark:text-white">{assignment.title}</h3>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                  {sub ? sub.status : "NOT SUBMITTED"}
+                </span>
+                <span className="text-xs font-semibold text-slate-500">
+                  Due {new Date(assignment.dueDate).toLocaleDateString()} · {assignment.maxMarks} pts
+                </span>
+              </div>
             </div>
-            <span className="text-xs font-semibold text-slate-500">
-              Due {new Date(assignment.dueDate).toLocaleDateString()}
-            </span>
-          </div>
-          <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">{assignment.description}</p>
-        </article>
-      ))}
+            <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">{assignment.description}</p>
+            {isPublished && (
+              <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs dark:border-emerald-900/50 dark:bg-emerald-950/30">
+                <p className="font-bold text-emerald-800 dark:text-emerald-200">
+                  Published Grade: {sub?.marksObtained ?? 0} / {assignment.maxMarks}
+                  {pct !== null ? ` (${pct}%)` : ""}
+                </p>
+                {sub?.feedback && (
+                  <p className="mt-1 text-emerald-900 dark:text-emerald-300">
+                    Feedback: {sub.feedback}
+                  </p>
+                )}
+              </div>
+            )}
+          </article>
+        );
+      })}
     </div>
   );
 }

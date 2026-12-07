@@ -1,5 +1,11 @@
 import { apiRequest } from "./apiService";
-import { Assignment, AssignmentSubmission, UploadResponse } from "@/app/types/api";
+import {
+  Assignment,
+  AssignmentSubmission,
+  PublishAssignmentGradesInput,
+  PublishAssignmentGradesResponse,
+  UploadResponse,
+} from "@/app/types/api";
 
 export interface CreateAssignmentInput {
   title: string;
@@ -32,6 +38,11 @@ export const gradeSubmission = (submissionId: string, input: { marks: number; fe
     `/assignments/submissions/${encodeURIComponent(submissionId)}/grade`,
     { method: "PATCH", body: input }
   );
+export const publishAssignmentGrades = (payload: PublishAssignmentGradesInput) =>
+  apiRequest<PublishAssignmentGradesResponse>("/assignments/submissions/publish", {
+    method: "POST",
+    body: payload,
+  });
 export const uploadAssignmentFile = (file: File) => {
   const formData = new FormData();
   formData.append("file", file);

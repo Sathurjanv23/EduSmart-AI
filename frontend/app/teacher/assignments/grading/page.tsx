@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "re
 import Link from "next/link";
 import {
   AlertCircle,
+  AlertTriangle,
   BookOpen,
   Calendar,
   CheckCircle2,
@@ -12,13 +13,16 @@ import {
   FileText,
   Lock,
   Search,
+  Send,
   Sparkles,
+  X,
 } from "lucide-react";
 import {
   getAssignments,
   getAssignmentSubmissions,
   gradeSubmission,
   markSubmissionUnderReview,
+  publishAssignmentGrades,
 } from "@/app/services/assignmentService";
 import { getTeacherProfile, TeacherProfile } from "@/app/services/teacherService";
 import { Assignment, AssignmentSubmission } from "@/app/types/api";
@@ -54,6 +58,9 @@ export default function TeacherAssignmentGradingPage() {
   const [loadingSubmissions, setLoadingSubmissions] = useState(false);
   const [saving, setSaving] = useState(false);
   const [markingReview, setMarkingReview] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [showPublishModal, setShowPublishModal] = useState(false);
+  const [confirmPartial, setConfirmPartial] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -287,6 +294,28 @@ export default function TeacherAssignmentGradingPage() {
     }
   };
 
+  // Publish Graded Submissions
+  const handlePublishGrades = async () => {
+    if (!activeAssignment || publishing || isDirty) return;
+    setPublishing(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await publishAssignmentGrades({
+        assignmentId: activeAssignment.id,
+        allowPartial: confirmPartial || stats.awaiting === 0,
+      });
+      setShowPublishModal(false);
+      setConfirmPartial(false);
+      setNotice(response.message || `Published ${response.publishedCount} submission(s).`);
+      await loadSubmissions(activeAssignment.id);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to publish assignment grades.");
+    } finally {
+      setPublishing(false);
+    }
+  };
+
   if (loading) return <LoadingState label="Loading grading workspace…" />;
   if (error && !profile) return <ErrorState message={error} onRetry={() => void loadInitialData()} />;
 
@@ -316,19 +345,45 @@ export default function TeacherAssignmentGradingPage() {
               Review student submissions, inspect protected attachments, and save draft grades.
             </p>
           </div>
-          <Link
-            href="/teacher/assignments"
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          >
-            <BookOpen className="h-4 w-4 text-blue-600" />
-            Manage Assignments
-          </Link>
+          <div className="flex items-center gap-2.5">
+            <Link
+              href="/teacher/assignments"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            >
+              <BookOpen className="h-4 w-4 text-blue-600" />
+              Manage Assignments
+            </Link>
+            {activeAssignment && (
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmPartial(false);
+                  setShowPublishModal(true);
+                }}
+                disabled={publishing || saving || isDirty || stats.draftGraded === 0}
+                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"
+              >
+                <Send className="h-4 w-4" />
+                Publish Grades
+              </button>
+            )}
+          </div>
         </header>
       </div>
 
       {/* Global Notices */}
       {notice && <InlineNotice message={notice} tone="success" />}
       {error && profile && <InlineNotice message={error} tone="error" />}
+
+      {activeAssignment && stats.awaiting > 0 && stats.draftGraded > 0 && (
+        <div className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 p-4 text-xs font-semibold text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+          <span>
+            {stats.awaiting} submission{stats.awaiting > 1 ? "s are" : " is"} still awaiting grading.
+            Grade all submissions or confirm partial publication when publishing.
+          </span>
+        </div>
+      )}
 
       {/* Context Selectors */}
       <section className="grid gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 md:grid-cols-3">
@@ -687,6 +742,69 @@ export default function TeacherAssignmentGradingPage() {
             </div>
           )}
         </>
+      )}
+
+      {/* Publish Confirmation Modal */}
+      {showPublishModal && activeAssignment && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="publish-modal-title"
+        >
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl dark:bg-slate-900">
+            <div className="flex items-center justify-between">
+              <h2 id="publish-modal-title" className="text-lg font-black text-slate-900 dark:text-white">
+                Publish Assignment Grades
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowPublishModal(false)}
+                aria-label="Close modal"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+              You are about to publish <strong>{stats.draftGraded}</strong> draft grade
+              {stats.draftGraded > 1 ? "s" : ""} for <strong>{activeAssignment.title}</strong>.
+              Published grades become visible to students and linked parents and cannot be edited directly.
+            </p>
+            {stats.awaiting > 0 && (
+              <label className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                <input
+                  type="checkbox"
+                  checked={confirmPartial}
+                  onChange={(e) => setConfirmPartial(e.target.checked)}
+                  className="mt-0.5 rounded border-amber-400"
+                />
+                <span>
+                  I understand {stats.awaiting} submission(s) are not yet graded and want to publish
+                  only the {stats.draftGraded} graded submission(s) now.
+                </span>
+              </label>
+            )}
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setShowPublishModal(false)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void handlePublishGrades()}
+                disabled={publishing || (stats.awaiting > 0 && !confirmPartial)}
+                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+              >
+                <Send className="h-3.5 w-3.5" />
+                {publishing ? "Publishing…" : "Confirm & Publish"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

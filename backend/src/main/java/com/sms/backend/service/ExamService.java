@@ -9,6 +9,7 @@ import com.sms.backend.dto.ExamDTO;
 import com.sms.backend.exception.ApiException;
 import com.sms.backend.model.Exam;
 import com.sms.backend.repository.ExamRepository;
+import com.sms.backend.security.TenantContext;
 
 @Service
 public class ExamService {
@@ -21,6 +22,7 @@ public class ExamService {
     public Exam createExam(ExamDTO dto, String createdBy) {
         validate(dto);
         Exam exam = new Exam();
+        exam.setSchoolId(TenantContext.getSchoolId());
         apply(exam, dto);
         exam.setCreatedBy(createdBy);
         exam.setStatus("DRAFT");
@@ -38,6 +40,13 @@ public class ExamService {
     }
 
     public List<Exam> getExamsByClass(String classId, boolean publishedOnly) {
+        String schoolId = TenantContext.getSchoolId();
+        if (schoolId != null) {
+            List<Exam> exams = examRepository.findByClassIdAndSchoolId(classId, schoolId);
+            return publishedOnly
+                    ? exams.stream().filter(e -> "PUBLISHED".equals(e.getStatus())).toList()
+                    : exams;
+        }
         return publishedOnly
                 ? examRepository.findByClassIdAndStatus(classId, "PUBLISHED")
                 : examRepository.findByClassId(classId);
@@ -48,6 +57,11 @@ public class ExamService {
     }
 
     public Exam requireById(String id) {
+        String schoolId = TenantContext.getSchoolId();
+        if (schoolId != null) {
+            return examRepository.findByIdAndSchoolId(id, schoolId)
+                    .orElseThrow(() -> ApiException.notFound("Exam"));
+        }
         return examRepository.findById(id).orElseThrow(() -> ApiException.notFound("Exam"));
     }
 

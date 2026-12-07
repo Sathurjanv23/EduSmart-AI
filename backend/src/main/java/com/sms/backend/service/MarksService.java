@@ -19,6 +19,7 @@ import com.sms.backend.model.Student;
 import com.sms.backend.repository.ExamRepository;
 import com.sms.backend.repository.MarksRepository;
 import com.sms.backend.repository.StudentRepository;
+import com.sms.backend.security.TenantContext;
 
 @Service
 public class MarksService {
@@ -53,6 +54,7 @@ public class MarksService {
         checkDuplicateOnCreate(request.studentId(), request.subject(), resolvedExamId, resolvedAssessmentId);
 
         Marks marks = new Marks();
+        marks.setSchoolId(TenantContext.getSchoolId());
         apply(marks, request, student, resolvedExamId, resolvedAssessmentId, recordedBy);
         marks.setRecordedAt(Instant.now());
         marks.setStatus(STATUS_DRAFT);
@@ -197,28 +199,38 @@ public class MarksService {
     }
 
     public List<Marks> getAllMarks() {
-        return marksRepository.findAll();
+        String schoolId = TenantContext.getSchoolId();
+        return schoolId != null ? marksRepository.findBySchoolId(schoolId) : marksRepository.findAll();
     }
 
     /**
      * All marks for a student regardless of status (Used by Admin / authorized staff).
      */
     public List<Marks> getMarksByStudent(String studentId) {
-        return marksRepository.findByStudentIdOrderByRecordedAtDesc(studentId);
+        String schoolId = TenantContext.getSchoolId();
+        return schoolId != null
+                ? marksRepository.findByStudentIdAndSchoolIdOrderByRecordedAtDesc(studentId, schoolId)
+                : marksRepository.findByStudentIdOrderByRecordedAtDesc(studentId);
     }
 
     /**
      * Privacy-safe student and parent view: returns only PUBLISHED marks.
      */
     public List<Marks> getPublishedMarksByStudent(String studentId) {
-        return marksRepository.findByStudentIdAndStatusOrderByRecordedAtDesc(studentId, STATUS_PUBLISHED);
+        String schoolId = TenantContext.getSchoolId();
+        return schoolId != null
+                ? marksRepository.findByStudentIdAndStatusAndSchoolIdOrderByRecordedAtDesc(studentId, STATUS_PUBLISHED, schoolId)
+                : marksRepository.findByStudentIdAndStatusOrderByRecordedAtDesc(studentId, STATUS_PUBLISHED);
     }
 
     /**
      * Teacher marks roster view: retrieves marks for a class and subject.
      */
     public List<Marks> getMarksByClassAndSubject(String classId, String subject) {
-        return marksRepository.findByClassIdAndSubjectIgnoreCaseOrderByStudentNameAsc(classId, subject);
+        String schoolId = TenantContext.getSchoolId();
+        return schoolId != null
+                ? marksRepository.findByClassIdAndSubjectIgnoreCaseAndSchoolIdOrderByStudentNameAsc(classId, subject, schoolId)
+                : marksRepository.findByClassIdAndSubjectIgnoreCaseOrderByStudentNameAsc(classId, subject);
     }
 
     /**
@@ -239,6 +251,11 @@ public class MarksService {
     }
 
     public Marks requireById(String id) {
+        String schoolId = TenantContext.getSchoolId();
+        if (schoolId != null) {
+            return marksRepository.findByIdAndSchoolId(id, schoolId)
+                    .orElseThrow(() -> ApiException.notFound("Marks record"));
+        }
         return marksRepository.findById(id).orElseThrow(() -> ApiException.notFound("Marks record"));
     }
 

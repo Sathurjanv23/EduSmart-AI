@@ -2,6 +2,7 @@ package com.sms.backend.model;
 
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
+import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -10,6 +11,8 @@ import java.util.List;
 public class Timetable {
     @Id
     private String id;
+    @Indexed
+    private String schoolId;
     private String classId;
     private String academicYear;
     private String term;
@@ -126,4 +129,7 @@ public class Timetable {
 
     public Long getVersion() { return version; }
     public void setVersion(Long version) { this.version = version; }
+
+    public String getSchoolId() { return schoolId; }
+    public void setSchoolId(String schoolId) { this.schoolId = schoolId; }
 }

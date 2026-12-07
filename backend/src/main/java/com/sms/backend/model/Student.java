@@ -10,6 +10,8 @@ import org.springframework.data.mongodb.core.mapping.Document;
 public class Student {
     @Id
     private String id;
+    @Indexed
+    private String schoolId;
     @Indexed(sparse = true)
     private String userId;
     private String name;
@@ -47,4 +49,6 @@ public class Student {
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
     public String getCreatedBy() { return createdBy; }
     public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
+    public String getSchoolId() { return schoolId; }
+    public void setSchoolId(String schoolId) { this.schoolId = schoolId; }
 }

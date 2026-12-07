@@ -10,6 +10,8 @@ import org.springframework.data.mongodb.core.index.Indexed;
 public class Exam {
     @Id
     private String id;
+    @Indexed
+    private String schoolId;
     private String title;
     private String description;
     @Indexed
@@ -162,5 +164,13 @@ public class Exam {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public String getSchoolId() {
+        return schoolId;
+    }
+
+    public void setSchoolId(String schoolId) {
+        this.schoolId = schoolId;
     }
 }

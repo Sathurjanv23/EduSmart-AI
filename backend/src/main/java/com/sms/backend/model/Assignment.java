@@ -9,6 +9,8 @@ import java.time.LocalDateTime;
 public class Assignment {
     @Id
     private String id;
+    @Indexed
+    private String schoolId;
     private String title;
     private String description;
     @Indexed
@@ -134,5 +136,13 @@ public class Assignment {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public String getSchoolId() {
+        return schoolId;
+    }
+
+    public void setSchoolId(String schoolId) {
+        this.schoolId = schoolId;
     }
 }

@@ -158,6 +158,7 @@ public class SecurityConfig {
                     "/api/library/books/**").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/timetables/**", "/api/events/**")
                     .hasAnyAuthority("ADMIN", "TEACHER")
+                .requestMatchers("/api/tenants/**").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/timetables/teacher/me").hasAnyAuthority("ADMIN", "TEACHER")
                 .requestMatchers(HttpMethod.GET, "/api/timetables/class/**").hasAnyAuthority("ADMIN", "TEACHER", "STUDENT", "PARENT")
                 .requestMatchers("/api/timetables/**").hasAuthority("ADMIN")

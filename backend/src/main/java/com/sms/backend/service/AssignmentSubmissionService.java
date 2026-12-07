@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 
 import com.sms.backend.dto.AssignmentSubmissionDTO;
+import com.sms.backend.dto.AssignmentSubmissionViewDTO;
 import com.sms.backend.exception.ApiException;
 import com.sms.backend.model.Assignment;
 import com.sms.backend.model.AssignmentSubmission;
@@ -49,8 +50,12 @@ public class AssignmentSubmissionService {
                     created.setCreatedAt(now);
                     return created;
                 });
-        if ("GRADED".equals(submission.getStatus())) {
-            throw ApiException.conflict("SUBMISSION_ALREADY_GRADED", "A graded submission cannot be replaced");
+        if ("GRADED".equals(submission.getStatus())
+                || "UNDER_REVIEW".equals(submission.getStatus())
+                || "PUBLISHED".equals(submission.getStatus())
+                || submission.isPublished()) {
+            throw ApiException.conflict("SUBMISSION_ALREADY_GRADED",
+                    "A submission under review or graded cannot be replaced");
         }
         submission.setSubmissionFileUrl(UploadReferenceValidator.normalizeOptional(dto.getSubmissionFileUrl()));
         submission.setSubmissionText(hasText ? dto.getSubmissionText().trim() : null);
@@ -62,6 +67,17 @@ public class AssignmentSubmissionService {
 
     public List<AssignmentSubmission> getSubmissionsByAssignment(String assignmentId) {
         return submissionRepository.findByAssignmentId(assignmentId);
+    }
+
+    public List<AssignmentSubmission> getSubmissionsByAssignment(String assignmentId, String statusFilter) {
+        List<AssignmentSubmission> submissions = submissionRepository.findByAssignmentId(assignmentId);
+        if (statusFilter == null || statusFilter.isBlank()) {
+            return submissions;
+        }
+        String normalized = statusFilter.trim().toUpperCase();
+        return submissions.stream()
+                .filter(s -> normalized.equals(s.getStatus()))
+                .toList();
     }
 
     public List<AssignmentSubmission> getStudentSubmissions(String studentId) {
@@ -78,18 +94,55 @@ public class AssignmentSubmissionService {
                 .orElseThrow(() -> ApiException.notFound("Assignment submission"));
     }
 
-    public AssignmentSubmission gradeSubmission(String id, Integer marks, String feedback, String gradedBy) {
-        AssignmentSubmission submission = requireById(id);
+    public AssignmentSubmissionViewDTO toView(AssignmentSubmission submission, boolean includeUnpublishedGrading) {
         Assignment assignment = assignmentService.requireById(submission.getAssignmentId());
+        return AssignmentSubmissionViewDTO.from(submission, assignment, includeUnpublishedGrading);
+    }
+
+    public AssignmentSubmission markUnderReview(String id) {
+        AssignmentSubmission submission = requireById(id);
+        if (submission.isPublished() || "PUBLISHED".equals(submission.getStatus())) {
+            throw ApiException.conflict("GRADE_ALREADY_PUBLISHED", "Published grades cannot be moved back to review");
+        }
+        if ("GRADED".equals(submission.getStatus())) {
+            throw ApiException.conflict("INVALID_STATUS_TRANSITION",
+                    "Graded submission cannot transition to UNDER_REVIEW");
+        }
+        if (!"UNDER_REVIEW".equals(submission.getStatus())) {
+            submission.setStatus("UNDER_REVIEW");
+            submission.setUpdatedAt(LocalDateTime.now());
+            return submissionRepository.save(submission);
+        }
+        return submission;
+    }
+
+    public AssignmentSubmission gradeSubmission(String id, Integer marks, String feedback, String gradedBy) {
+        if (marks == null) {
+            throw ApiException.badRequest("INVALID_GRADE", "Grade marks are required");
+        }
+        AssignmentSubmission submission = requireById(id);
+        if (submission.isPublished() || "PUBLISHED".equals(submission.getStatus())) {
+            throw ApiException.conflict("GRADE_ALREADY_PUBLISHED", "Published grades cannot be overwritten");
+        }
+        Assignment assignment = assignmentService.requireById(submission.getAssignmentId());
+        if (assignment.getMaxMarks() == null || assignment.getMaxMarks() <= 0) {
+            throw ApiException.badRequest("INVALID_ASSIGNMENT_MAX_MARKS",
+                    "Assignment maximum marks must be configured before grading");
+        }
         if (marks < 0 || marks > assignment.getMaxMarks()) {
             throw ApiException.badRequest("INVALID_GRADE", "Grade must be between zero and the assignment maximum");
         }
+        String normalizedFeedback = feedback == null || feedback.isBlank() ? null : feedback.trim();
+        if (normalizedFeedback != null && normalizedFeedback.length() > 2000) {
+            throw ApiException.badRequest("INVALID_FEEDBACK", "Feedback must not exceed 2000 characters");
+        }
+        LocalDateTime now = LocalDateTime.now();
         submission.setMarksObtained(marks);
-        submission.setFeedback(feedback == null || feedback.isBlank() ? null : feedback.trim());
+        submission.setFeedback(normalizedFeedback);
         submission.setGradedBy(gradedBy);
-        submission.setGradedAt(LocalDateTime.now());
+        submission.setGradedAt(now);
         submission.setStatus("GRADED");
-        submission.setUpdatedAt(LocalDateTime.now());
+        submission.setUpdatedAt(now);
         return submissionRepository.save(submission);
     }
 }

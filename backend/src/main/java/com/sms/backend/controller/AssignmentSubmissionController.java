@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.sms.backend.dto.AssignmentSubmissionDTO;
+import com.sms.backend.dto.AssignmentSubmissionViewDTO;
 import com.sms.backend.dto.GradeSubmissionRequest;
 import com.sms.backend.exception.ApiException;
 import com.sms.backend.model.Assignment;
@@ -46,12 +47,13 @@ public class AssignmentSubmissionController {
     public List<AssignmentSubmission> getSubmissions(
             @RequestParam(required = false) String studentId,
             @RequestParam(required = false) String assignmentId,
+            @RequestParam(required = false) String status,
             Authentication authentication) {
         if (assignmentId != null && !assignmentId.isBlank()) {
             Assignment assignment = assignmentService.requireById(assignmentId);
             accessService.requireTeacherClass(authentication, assignment.getClassId());
             accessService.requireTeacherSubject(authentication, assignment.getSubject());
-            return submissionService.getSubmissionsByAssignment(assignmentId);
+            return submissionService.getSubmissionsByAssignment(assignmentId, status);
         }
         if (studentId != null && !studentId.isBlank()) {
             forbidTeacherStudentWideListing(authentication);
@@ -62,6 +64,22 @@ public class AssignmentSubmissionController {
             return submissionService.getStudentSubmissions(accessService.currentStudent(authentication).getId());
         }
         throw ApiException.badRequest("FILTER_REQUIRED", "Provide a studentId or assignmentId filter");
+    }
+
+    @GetMapping("/{id}")
+    public AssignmentSubmissionViewDTO getSubmissionDetail(
+            @PathVariable String id,
+            Authentication authentication) {
+        AssignmentSubmission submission = submissionService.requireById(id);
+        Assignment assignment = assignmentService.requireById(submission.getAssignmentId());
+        if (accessService.hasAuthority(authentication, "ADMIN")
+                || accessService.hasAuthority(authentication, "TEACHER")) {
+            accessService.requireTeacherClass(authentication, assignment.getClassId());
+            accessService.requireTeacherSubject(authentication, assignment.getSubject());
+            return AssignmentSubmissionViewDTO.from(submission, assignment, true);
+        }
+        accessService.requireStudentAccess(authentication, submission.getStudentId());
+        return AssignmentSubmissionViewDTO.from(submission, assignment, false);
     }
 
     @GetMapping("/mine")
@@ -82,11 +100,12 @@ public class AssignmentSubmissionController {
     @GetMapping("/assignment/{assignmentId}")
     public List<AssignmentSubmission> byAssignment(
             @PathVariable String assignmentId,
+            @RequestParam(required = false) String status,
             Authentication authentication) {
         Assignment assignment = assignmentService.requireById(assignmentId);
         accessService.requireTeacherClass(authentication, assignment.getClassId());
         accessService.requireTeacherSubject(authentication, assignment.getSubject());
-        return submissionService.getSubmissionsByAssignment(assignmentId);
+        return submissionService.getSubmissionsByAssignment(assignmentId, status);
     }
 
     @GetMapping("/assignment/{assignmentId}/mine")
@@ -109,6 +128,18 @@ public class AssignmentSubmissionController {
         AssignmentSubmission submission = submissionService.submitAssignment(request, student);
         return ResponseEntity.created(URI.create("/api/assignments/submissions/" + submission.getId()))
                 .body(submission);
+    }
+
+    @PatchMapping("/{id}/review")
+    public AssignmentSubmissionViewDTO markUnderReview(
+            @PathVariable String id,
+            Authentication authentication) {
+        AssignmentSubmission submission = submissionService.requireById(id);
+        Assignment assignment = assignmentService.requireById(submission.getAssignmentId());
+        accessService.requireTeacherClass(authentication, assignment.getClassId());
+        accessService.requireTeacherSubject(authentication, assignment.getSubject());
+        AssignmentSubmission updated = submissionService.markUnderReview(id);
+        return AssignmentSubmissionViewDTO.from(updated, assignment, true);
     }
 
     @PatchMapping("/{id}/grade")

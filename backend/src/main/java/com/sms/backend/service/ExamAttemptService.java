@@ -15,6 +15,7 @@ import com.sms.backend.model.ExamAttempt;
 import com.sms.backend.model.Question;
 import com.sms.backend.model.Student;
 import com.sms.backend.repository.ExamAttemptRepository;
+import com.sms.backend.security.TenantContext;
 
 @Service
 public class ExamAttemptService {
@@ -68,6 +69,7 @@ public class ExamAttemptService {
         }
 
         ExamAttempt attempt = new ExamAttempt();
+        attempt.setSchoolId(TenantContext.getSchoolId());
         attempt.setExamId(examId);
         attempt.setStudentId(student.getId());
         attempt.setAttemptNumber(1);
@@ -235,6 +237,11 @@ public class ExamAttemptService {
     }
 
     public ExamAttempt requireById(String id) {
+        String schoolId = TenantContext.getSchoolId();
+        if (schoolId != null) {
+            return attemptRepository.findByIdAndSchoolId(id, schoolId)
+                    .orElseThrow(() -> ApiException.notFound("ExamAttempt"));
+        }
         return attemptRepository.findById(id).orElseThrow(() -> ApiException.notFound("ExamAttempt"));
     }
 }

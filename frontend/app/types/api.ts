@@ -118,8 +118,14 @@ export interface AssignmentSubmission {
   submissionText?: string;
   submittedAt: string;
   status: string;
+  lateSubmission?: boolean;
   marksObtained?: number;
   feedback?: string;
+  gradedAt?: string;
+  gradedBy?: string;
+  published?: boolean;
+  publishedAt?: string;
+  publishedBy?: string;
 }
 
 export interface FeeTransaction {

@@ -128,6 +128,22 @@ export interface AssignmentSubmission {
   publishedBy?: string;
 }
 
+export interface PublishAssignmentGradesInput {
+  assignmentId: string;
+  submissionIds?: string[];
+  allowPartial: boolean;
+}
+
+export interface PublishAssignmentGradesResponse {
+  assignmentId: string;
+  publishedCount: number;
+  alreadyPublishedCount: number;
+  totalTargeted: number;
+  publishedIds: string[];
+  alreadyPublishedIds: string[];
+  message: string;
+}
+
 export interface FeeTransaction {
   id: string;
   studentId: string;

@@ -20,6 +20,8 @@ export const getAssignments = () => apiRequest<Assignment[]>("/assignments");
 export const getAvailableAssignments = () => apiRequest<Assignment[]>("/assignments/available");
 export const getAssignmentsByStudent = (studentId: string) => apiRequest<Assignment[]>(`/assignments/student/${encodeURIComponent(studentId)}`);
 export const getMySubmissions = () => apiRequest<AssignmentSubmission[]>("/assignments/submissions/mine");
+export const getStudentSubmissions = (studentId: string) =>
+  apiRequest<AssignmentSubmission[]>(`/assignments/submissions/student/${encodeURIComponent(studentId)}`);
 export const createAssignment = (input: CreateAssignmentInput) => apiRequest<Assignment>("/assignments", { method: "POST", body: input });
 export const submitAssignment = (input: { assignmentId: string; submissionText?: string; submissionFileUrl?: string }) => apiRequest<AssignmentSubmission>("/assignments/submissions", { method: "POST", body: input });
 export const getAssignmentSubmissions = (assignmentId: string, status?: string) => {

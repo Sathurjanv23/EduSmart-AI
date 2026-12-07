@@ -97,6 +97,36 @@ export interface Exam {
   status: string;
 }
 
+export interface Question {
+  id: string;
+  examId: string;
+  questionText: string;
+  questionType: "MCQ" | "TRUE_FALSE" | "ESSAY" | "SHORT_ANSWER";
+  options?: string[];
+  correctAnswer?: string | null;
+  marks: number;
+  difficulty?: string;
+}
+
+export interface ExamAttempt {
+  id: string;
+  examId: string;
+  studentId: string;
+  attemptNumber: number;
+  startedAt: string;
+  deadline: string;
+  lastSavedAt?: string;
+  submittedAt?: string;
+  status: "IN_PROGRESS" | "SUBMITTED" | "GRADED" | "PUBLISHED";
+  answers: Record<string, string>;
+  questionScores: Record<string, number>;
+  questionFeedback?: Record<string, string>;
+  totalScore?: number;
+  maxScore?: number;
+  teacherFeedback?: string;
+  publishedAt?: string;
+}
+
 export interface Assignment {
   id: string;
   title: string;

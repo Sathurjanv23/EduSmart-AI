@@ -160,7 +160,9 @@ public class SecurityConfig {
                     .hasAnyAuthority("ADMIN", "TEACHER")
                 .requestMatchers("/api/announcements/**", "/api/exams/**", "/api/timetables/**",
                     "/api/events/**").hasAnyAuthority("ADMIN", "TEACHER")
-                .requestMatchers("/api/activities/**", "/api/questions/**").hasAuthority("ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/questions/**").hasAnyAuthority("ADMIN", "TEACHER", "STUDENT")
+                .requestMatchers("/api/questions/**").hasAnyAuthority("ADMIN", "TEACHER")
+                .requestMatchers("/api/activities/**").hasAuthority("ADMIN")
                 .requestMatchers("/api/library/books/**").hasAuthority("ADMIN")
                 .requestMatchers("/api/library/issues/**", "/api/report-cards/**").hasAuthority("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/notifications/user/*").authenticated()

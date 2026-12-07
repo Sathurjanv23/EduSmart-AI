@@ -1,6 +1,7 @@
 package com.sms.backend.model;
 
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.Version;
 import org.springframework.data.mongodb.core.mapping.Document;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -11,10 +12,15 @@ public class Timetable {
     private String id;
     private String classId;
     private String academicYear;
+    private String term;
     private String day;
     private List<Period> periods;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private LocalDateTime publishedAt;
+    private String publishedBy;
+    @Version
+    private Long version;
     private String status; // DRAFT, ACTIVE, ARCHIVED
 
     public static class Period {
@@ -108,4 +114,16 @@ public class Timetable {
     public void setStatus(String status) {
         this.status = status;
     }
+
+    public String getTerm() { return term; }
+    public void setTerm(String term) { this.term = term; }
+
+    public LocalDateTime getPublishedAt() { return publishedAt; }
+    public void setPublishedAt(LocalDateTime publishedAt) { this.publishedAt = publishedAt; }
+
+    public String getPublishedBy() { return publishedBy; }
+    public void setPublishedBy(String publishedBy) { this.publishedBy = publishedBy; }
+
+    public Long getVersion() { return version; }
+    public void setVersion(Long version) { this.version = version; }
 }

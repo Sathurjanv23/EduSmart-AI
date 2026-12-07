@@ -34,6 +34,9 @@ public class Marks {
     private String id;
 
     @Indexed
+    private String schoolId;
+
+    @Indexed
     private String studentId;
     private String studentName;
 
@@ -163,4 +166,7 @@ public class Marks {
 
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+
+    public String getSchoolId() { return schoolId; }
+    public void setSchoolId(String schoolId) { this.schoolId = schoolId; }
 }

@@ -137,6 +137,7 @@ public class SecurityConfig {
 
                 .requestMatchers(HttpMethod.POST, "/api/assignments/submissions").hasAuthority("STUDENT")
                 .requestMatchers(HttpMethod.PATCH, "/api/assignments/submissions/*/grade").hasAnyAuthority("ADMIN", "TEACHER")
+                .requestMatchers(HttpMethod.PATCH, "/api/assignments/submissions/*/review").hasAnyAuthority("ADMIN", "TEACHER")
                 .requestMatchers(HttpMethod.GET, "/api/assignments/submissions/**").hasAnyAuthority("ADMIN", "TEACHER", "STUDENT", "PARENT")
                 .requestMatchers(HttpMethod.POST, "/api/assignments/**").hasAnyAuthority("ADMIN", "TEACHER")
                 .requestMatchers(HttpMethod.PUT, "/api/assignments/**").hasAnyAuthority("ADMIN", "TEACHER")

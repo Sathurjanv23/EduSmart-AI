@@ -16,6 +16,7 @@ import com.sms.backend.model.User;
 import com.sms.backend.model.UserRole;
 import com.sms.backend.repository.StudentRepository;
 import com.sms.backend.repository.UserRepository;
+import com.sms.backend.security.TenantContext;
 
 @Service
 public class StudentService {
@@ -40,6 +41,7 @@ public class StudentService {
 
         Student student = new Student();
         student.setUserId(studentUser.getId());
+        student.setSchoolId(TenantContext.getSchoolId());
         apply(student, request, parentEmail);
         student.setCreatedAt(Instant.now());
         student.setUpdatedAt(Instant.now());
@@ -48,25 +50,48 @@ public class StudentService {
     }
 
     public List<StudentResponse> getAllStudents() {
-        return studentRepository.findAll().stream().map(StudentResponse::from).toList();
+        String schoolId = TenantContext.getSchoolId();
+        List<Student> students = schoolId != null
+                ? studentRepository.findBySchoolId(schoolId)
+                : studentRepository.findAll();
+        return students.stream().map(StudentResponse::from).toList();
     }
 
     public Page<StudentResponse> getStudentsPage(String search, Pageable pageable) {
-        Page<Student> page = search == null || search.isBlank()
-                ? studentRepository.findAll(pageable)
-                : studentRepository.findByNameContainingIgnoreCaseOrEmailContainingIgnoreCase(
-                        search.trim(), search.trim(), pageable);
+        String schoolId = TenantContext.getSchoolId();
+        Page<Student> page;
+        if (schoolId != null) {
+            page = search == null || search.isBlank()
+                    ? studentRepository.findBySchoolId(schoolId, pageable)
+                    : studentRepository.findBySchoolIdAndNameContainingIgnoreCaseOrSchoolIdAndEmailContainingIgnoreCase(
+                            schoolId, search.trim(), schoolId, search.trim(), pageable);
+        } else {
+            page = search == null || search.isBlank()
+                    ? studentRepository.findAll(pageable)
+                    : studentRepository.findByNameContainingIgnoreCaseOrEmailContainingIgnoreCase(
+                            search.trim(), search.trim(), pageable);
+        }
         return page.map(StudentResponse::from);
     }
 
     public List<StudentResponse> getStudentsByParentEmail(String parentEmail) {
-        return studentRepository.findByParentEmail(normalizeEmail(parentEmail)).stream()
+        String schoolId = TenantContext.getSchoolId();
+        String normalized = normalizeEmail(parentEmail);
+        List<Student> students = schoolId != null
+                ? studentRepository.findByParentEmailAndSchoolId(normalized, schoolId)
+                : studentRepository.findByParentEmail(normalized);
+        return students.stream()
                 .map(StudentResponse::from)
                 .toList();
     }
 
     public List<StudentResponse> getStudentsByClass(String classId) {
-        return studentRepository.findByStudentClass(classId.trim()).stream()
+        String schoolId = TenantContext.getSchoolId();
+        String trimmed = classId.trim();
+        List<Student> students = schoolId != null
+                ? studentRepository.findByStudentClassAndSchoolId(trimmed, schoolId)
+                : studentRepository.findByStudentClass(trimmed);
+        return students.stream()
                 .map(StudentResponse::from)
                 .toList();
     }
@@ -80,11 +105,22 @@ public class StudentService {
     }
 
     public Student requireEntity(String id) {
+        String schoolId = TenantContext.getSchoolId();
+        if (schoolId != null) {
+            return studentRepository.findByIdAndSchoolId(id, schoolId)
+                    .orElseThrow(() -> ApiException.notFound("Student"));
+        }
         return studentRepository.findById(id).orElseThrow(() -> ApiException.notFound("Student"));
     }
 
     public Student requireByEmail(String email) {
-        return studentRepository.findByEmail(normalizeEmail(email))
+        String schoolId = TenantContext.getSchoolId();
+        String normalized = normalizeEmail(email);
+        if (schoolId != null) {
+            return studentRepository.findByEmailAndSchoolId(normalized, schoolId)
+                    .orElseThrow(() -> ApiException.notFound("Student profile"));
+        }
+        return studentRepository.findByEmail(normalized)
                 .orElseThrow(() -> ApiException.notFound("Student profile"));
     }
 

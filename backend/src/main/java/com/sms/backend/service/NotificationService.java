@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import com.sms.backend.exception.ApiException;
 import com.sms.backend.model.Notification;
 import com.sms.backend.repository.NotificationRepository;
+import com.sms.backend.security.TenantContext;
 
 @Service
 public class NotificationService {
@@ -19,13 +20,19 @@ public class NotificationService {
     }
 
     public Notification createNotification(Notification notification) {
+        notification.setSchoolId(TenantContext.getSchoolId());
         return notificationRepository.save(notification);
     }
 
     public List<Notification> getNotificationsForUser(String userId) {
-        List<Notification> notifications = Stream.concat(
-                    notificationRepository.findByUserIdOrderByCreatedAtDesc(userId).stream(),
-                    notificationRepository.findByUserIdIsNullOrderByCreatedAtDesc().stream())
+        String schoolId = TenantContext.getSchoolId();
+        List<Notification> userList = schoolId != null
+                ? notificationRepository.findByUserIdAndSchoolIdOrderByCreatedAtDesc(userId, schoolId)
+                : notificationRepository.findByUserIdOrderByCreatedAtDesc(userId);
+        List<Notification> globalList = schoolId != null
+                ? notificationRepository.findByUserIdIsNullAndSchoolIdOrderByCreatedAtDesc(schoolId)
+                : notificationRepository.findByUserIdIsNullOrderByCreatedAtDesc();
+        List<Notification> notifications = Stream.concat(userList.stream(), globalList.stream())
                 .sorted((first, second) -> second.getCreatedAt().compareTo(first.getCreatedAt()))
                 .toList();
         notifications.stream()
@@ -35,6 +42,11 @@ public class NotificationService {
     }
 
     public Notification requireById(String id) {
+        String schoolId = TenantContext.getSchoolId();
+        if (schoolId != null) {
+            return notificationRepository.findByIdAndSchoolId(id, schoolId)
+                    .orElseThrow(() -> ApiException.notFound("Notification"));
+        }
         return notificationRepository.findById(id)
                 .orElseThrow(() -> ApiException.notFound("Notification"));
     }

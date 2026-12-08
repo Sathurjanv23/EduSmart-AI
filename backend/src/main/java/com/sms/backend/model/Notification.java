@@ -16,6 +16,8 @@ public class Notification {
 
     @Id
     private String id;
+    @Indexed
+    private String schoolId;
     private String title;
     private String message;
     private String type; // info, success, warning, error
@@ -43,6 +45,8 @@ public class Notification {
     // Getters and Setters
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
+    public String getSchoolId() { return schoolId; }
+    public void setSchoolId(String schoolId) { this.schoolId = schoolId; }
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }
     public String getMessage() { return message; }

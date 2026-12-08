@@ -14,6 +14,8 @@ public class AssignmentSubmission {
     @Id
     private String id;
     @Indexed
+    private String schoolId;
+    @Indexed
     private String assignmentId;
     @Indexed
     private String studentId;
@@ -264,5 +266,13 @@ public class AssignmentSubmission {
         public void setTimestamp(LocalDateTime timestamp) {
             this.timestamp = timestamp;
         }
+    }
+
+    public String getSchoolId() {
+        return schoolId;
+    }
+
+    public void setSchoolId(String schoolId) {
+        this.schoolId = schoolId;
     }
 }

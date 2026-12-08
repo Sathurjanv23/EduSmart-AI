@@ -14,6 +14,7 @@ import com.sms.backend.model.Assignment;
 import com.sms.backend.model.AssignmentSubmission;
 import com.sms.backend.model.Student;
 import com.sms.backend.repository.AssignmentSubmissionRepository;
+import com.sms.backend.security.TenantContext;
 import com.sms.backend.security.UploadReferenceValidator;
 
 @Service
@@ -47,6 +48,7 @@ public class AssignmentSubmissionService {
                 .findByAssignmentIdAndStudentId(assignment.getId(), student.getId())
                 .orElseGet(() -> {
                     AssignmentSubmission created = new AssignmentSubmission();
+                    created.setSchoolId(TenantContext.getSchoolId());
                     created.setAssignmentId(assignment.getId());
                     created.setStudentId(student.getId());
                     created.setCreatedAt(now);
@@ -92,6 +94,11 @@ public class AssignmentSubmissionService {
     }
 
     public AssignmentSubmission requireById(String id) {
+        String schoolId = TenantContext.getSchoolId();
+        if (schoolId != null) {
+            return submissionRepository.findByIdAndSchoolId(id, schoolId)
+                    .orElseThrow(() -> ApiException.notFound("Assignment submission"));
+        }
         return submissionRepository.findById(id)
                 .orElseThrow(() -> ApiException.notFound("Assignment submission"));
     }

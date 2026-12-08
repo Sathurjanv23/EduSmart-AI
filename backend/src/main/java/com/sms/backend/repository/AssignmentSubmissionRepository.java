@@ -9,6 +9,8 @@ import java.util.Optional;
 
 @Repository
 public interface AssignmentSubmissionRepository extends MongoRepository<AssignmentSubmission, String> {
+    Optional<AssignmentSubmission> findByIdAndSchoolId(String id, String schoolId);
+
     List<AssignmentSubmission> findByAssignmentId(String assignmentId);
 
     List<AssignmentSubmission> findByAssignmentIdAndStatus(String assignmentId, String status);

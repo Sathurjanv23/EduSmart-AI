@@ -8,6 +8,7 @@ import org.springframework.data.mongodb.repository.MongoRepository;
 import com.sms.backend.model.ExamAttempt;
 
 public interface ExamAttemptRepository extends MongoRepository<ExamAttempt, String> {
+    Optional<ExamAttempt> findByIdAndSchoolId(String id, String schoolId);
     List<ExamAttempt> findByExamIdOrderBySubmittedAtDesc(String examId);
     List<ExamAttempt> findByStudentIdOrderByStartedAtDesc(String studentId);
     List<ExamAttempt> findByStudentIdAndStatusOrderByPublishedAtDesc(String studentId, String status);

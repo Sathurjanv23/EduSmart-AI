@@ -21,6 +21,9 @@ public class ExamAttempt {
     private String id;
 
     @Indexed
+    private String schoolId;
+
+    @Indexed
     private String examId;
 
     @Indexed
@@ -116,4 +119,7 @@ public class ExamAttempt {
 
     public Long getVersion() { return version; }
     public void setVersion(Long version) { this.version = version; }
+
+    public String getSchoolId() { return schoolId; }
+    public void setSchoolId(String schoolId) { this.schoolId = schoolId; }
 }

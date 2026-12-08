@@ -7,6 +7,8 @@ import { getAssignmentsByStudent, getStudentSubmissions } from "@/app/services/a
 import { getAttendanceByStudent } from "@/app/services/attendanceService";
 import { getMarksByStudent } from "@/app/services/marksService";
 import { getParentChildren } from "@/app/services/studentService";
+import { intelligenceService, AcademicInsightResponse } from "@/app/services/intelligenceService";
+import AcademicIntelligencePanel from "@/app/components/AcademicIntelligencePanel";
 import { Announcement, Assignment, AssignmentSubmission, AttendanceRecord, MarkRecord, Student } from "@/app/types/api";
 import { EmptyState, ErrorState, LoadingState } from "@/components/AsyncState";
 import AcademicResultsView from "@/components/academic/AcademicResultsView";
@@ -21,6 +23,7 @@ export default function ParentPortalPage() {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [submissions, setSubmissions] = useState<AssignmentSubmission[]>([]);
+  const [insight, setInsight] = useState<AcademicInsightResponse | null>(null);
   const [tab, setTab] = useState<Tab>("attendance");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -65,8 +68,9 @@ export default function ParentPortalPage() {
       getAssignmentsByStudent(selectedId),
       getStudentSubmissions(selectedId),
       getAllAnnouncements(),
+      intelligenceService.getStudentInsights(selectedId).catch(() => null),
     ])
-      .then(([attendanceData, marksData, assignmentData, submissionData, announcementData]) => {
+      .then(([attendanceData, marksData, assignmentData, submissionData, announcementData, insightData]) => {
         // Discard stale response if a newer child selection has been initiated
         if (currentSeq !== requestSeq.current) return;
         setAttendance(attendanceData);
@@ -74,6 +78,7 @@ export default function ParentPortalPage() {
         setAssignments(assignmentData);
         setSubmissions(submissionData);
         setAnnouncements(announcementData);
+        setInsight(insightData);
       })
       .catch((unknownError: unknown) => {
         if (currentSeq !== requestSeq.current) return;
@@ -158,6 +163,8 @@ export default function ParentPortalPage() {
 
           {selectedChild && (
             <>
+              <AcademicIntelligencePanel insight={insight} />
+
               {/* Metric Highlights */}
               <div className="grid gap-4 sm:grid-cols-4">
                 <Summary

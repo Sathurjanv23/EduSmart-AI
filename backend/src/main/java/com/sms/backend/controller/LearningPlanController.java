@@ -1,0 +1,97 @@
+package com.sms.backend.controller;
+
+import com.sms.backend.dto.LearningGoalRequest;
+import com.sms.backend.dto.StudyAssistantRequest;
+import com.sms.backend.dto.StudyAssistantResponse;
+import com.sms.backend.model.LearningGoal;
+import com.sms.backend.model.LearningPlan;
+import com.sms.backend.model.StudyActivity;
+import com.sms.backend.security.AcademicAccessService;
+import com.sms.backend.service.LearningPlanService;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/learning-plans")
+public class LearningPlanController {
+
+    private final LearningPlanService learningPlanService;
+    private final AcademicAccessService accessService;
+
+    public LearningPlanController(
+            LearningPlanService learningPlanService,
+            AcademicAccessService accessService) {
+        this.learningPlanService = learningPlanService;
+        this.accessService = accessService;
+    }
+
+    @PostMapping("/students/{studentId}/generate")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
+    public ResponseEntity<LearningPlan> generatePlan(
+            @PathVariable String studentId,
+            @RequestParam(defaultValue = "6") int weeklyHours,
+            Authentication authentication) {
+        accessService.requireStudentAccess(authentication, studentId);
+        return ResponseEntity.ok(learningPlanService.generatePlan(studentId, weeklyHours));
+    }
+
+    @GetMapping("/students/{studentId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT', 'PARENT')")
+    public ResponseEntity<List<LearningPlan>> getPlans(
+            @PathVariable String studentId,
+            Authentication authentication) {
+        accessService.requireStudentAccess(authentication, studentId);
+        return ResponseEntity.ok(learningPlanService.getPlansForStudent(studentId));
+    }
+
+    @PostMapping("/students/{studentId}/goals")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
+    public ResponseEntity<LearningGoal> createGoal(
+            @PathVariable String studentId,
+            @Valid @RequestBody LearningGoalRequest request,
+            Authentication authentication) {
+        accessService.requireStudentAccess(authentication, studentId);
+        return ResponseEntity.ok(learningPlanService.createGoal(studentId, request));
+    }
+
+    @GetMapping("/students/{studentId}/goals")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT', 'PARENT')")
+    public ResponseEntity<List<LearningGoal>> getGoals(
+            @PathVariable String studentId,
+            Authentication authentication) {
+        accessService.requireStudentAccess(authentication, studentId);
+        return ResponseEntity.ok(learningPlanService.getGoalsForStudent(studentId));
+    }
+
+    @GetMapping("/students/{studentId}/activities")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT', 'PARENT')")
+    public ResponseEntity<List<StudyActivity>> getActivities(
+            @PathVariable String studentId,
+            Authentication authentication) {
+        accessService.requireStudentAccess(authentication, studentId);
+        return ResponseEntity.ok(learningPlanService.getActivitiesForStudent(studentId));
+    }
+
+    @PatchMapping("/activities/{activityId}/status")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
+    public ResponseEntity<StudyActivity> updateActivityStatus(
+            @PathVariable String activityId,
+            @RequestParam String status) {
+        return ResponseEntity.ok(learningPlanService.updateActivityStatus(activityId, status));
+    }
+
+    @PostMapping("/students/{studentId}/assistant")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
+    public ResponseEntity<StudyAssistantResponse> askAssistant(
+            @PathVariable String studentId,
+            @Valid @RequestBody StudyAssistantRequest request,
+            Authentication authentication) {
+        accessService.requireStudentAccess(authentication, studentId);
+        return ResponseEntity.ok(learningPlanService.askStudyAssistant(studentId, request));
+    }
+}

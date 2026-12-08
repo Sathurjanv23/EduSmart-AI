@@ -2,6 +2,7 @@ package com.sms.backend.service;
 
 import com.sms.backend.model.ReportCard;
 import com.sms.backend.repository.ReportCardRepository;
+import com.sms.backend.security.TenantContext;
 import com.sms.backend.exception.ApiException;
 import org.springframework.stereotype.Service;
 
@@ -17,6 +18,7 @@ public class ReportCardService {
     }
 
     public ReportCard createReportCard(ReportCard reportCard) {
+        reportCard.setSchoolId(TenantContext.getSchoolId());
         return reportCardRepository.save(reportCard);
     }
 
@@ -25,11 +27,17 @@ public class ReportCardService {
     }
 
     public List<ReportCard> getStudentReportCards(String studentId) {
-        return reportCardRepository.findByStudentId(studentId);
+        String schoolId = TenantContext.getSchoolId();
+        return schoolId != null
+                ? reportCardRepository.findByStudentIdAndSchoolId(studentId, schoolId)
+                : reportCardRepository.findByStudentId(studentId);
     }
 
     public List<ReportCard> getClassReportCards(String classId) {
-        return reportCardRepository.findByClassId(classId);
+        String schoolId = TenantContext.getSchoolId();
+        return schoolId != null
+                ? reportCardRepository.findByClassIdAndSchoolId(classId, schoolId)
+                : reportCardRepository.findByClassId(classId);
     }
 
     public ReportCard getStudentSemesterReport(String studentId, String year, Integer semester) {
@@ -56,6 +64,11 @@ public class ReportCardService {
     }
 
     private ReportCard requireById(String id) {
+        String schoolId = TenantContext.getSchoolId();
+        if (schoolId != null) {
+            return reportCardRepository.findByIdAndSchoolId(id, schoolId)
+                    .orElseThrow(() -> ApiException.notFound("Report card"));
+        }
         return reportCardRepository.findById(id).orElseThrow(() -> ApiException.notFound("Report card"));
     }
 }

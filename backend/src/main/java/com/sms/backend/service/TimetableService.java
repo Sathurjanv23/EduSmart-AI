@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import com.sms.backend.exception.ApiException;
 import com.sms.backend.model.Timetable;
 import com.sms.backend.repository.TimetableRepository;
+import com.sms.backend.security.TenantContext;
 
 @Service
 public class TimetableService {
@@ -22,6 +23,7 @@ public class TimetableService {
     }
 
     public Timetable createTimetable(Timetable timetable) {
+        timetable.setSchoolId(TenantContext.getSchoolId());
         validatePeriodsAndConflicts(timetable, null);
         timetable.setStatus("DRAFT");
         timetable.setCreatedAt(LocalDateTime.now());
@@ -51,7 +53,10 @@ public class TimetableService {
     }
 
     public List<Timetable> getTimetablesByClass(String classId, boolean publishedOnly) {
-        List<Timetable> all = timetableRepository.findByClassId(classId);
+        String schoolId = TenantContext.getSchoolId();
+        List<Timetable> all = schoolId != null
+                ? timetableRepository.findByClassIdAndSchoolId(classId, schoolId)
+                : timetableRepository.findByClassId(classId);
         if (!publishedOnly) {
             return all;
         }
@@ -71,7 +76,10 @@ public class TimetableService {
     }
 
     public List<Timetable> getTimetablesForTeacher(String teacherId) {
-        List<Timetable> all = timetableRepository.findAll();
+        String schoolId = TenantContext.getSchoolId();
+        List<Timetable> all = schoolId != null
+                ? timetableRepository.findBySchoolId(schoolId)
+                : timetableRepository.findAll();
         List<Timetable> matched = new ArrayList<>();
         for (Timetable t : all) {
             if (!"ACTIVE".equals(t.getStatus()) || t.getPeriods() == null) continue;
@@ -182,6 +190,11 @@ public class TimetableService {
     }
 
     private Timetable requireById(String id) {
+        String schoolId = TenantContext.getSchoolId();
+        if (schoolId != null) {
+            return timetableRepository.findByIdAndSchoolId(id, schoolId)
+                    .orElseThrow(() -> ApiException.notFound("Timetable"));
+        }
         return timetableRepository.findById(id).orElseThrow(() -> ApiException.notFound("Timetable"));
     }
 }

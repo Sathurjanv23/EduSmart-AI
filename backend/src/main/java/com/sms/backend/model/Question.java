@@ -1,6 +1,7 @@
 package com.sms.backend.model;
 
 import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -9,6 +10,8 @@ import java.util.List;
 public class Question {
     @Id
     private String id;
+    @Indexed
+    private String schoolId;
     private String examId;
     private String questionText;
     private String questionType; // MCQ, ESSAY, TRUE_FALSE
@@ -31,6 +34,14 @@ public class Question {
 
     public void setId(String id) {
         this.id = id;
+    }
+
+    public String getSchoolId() {
+        return schoolId;
+    }
+
+    public void setSchoolId(String schoolId) {
+        this.schoolId = schoolId;
     }
 
     public String getExamId() {

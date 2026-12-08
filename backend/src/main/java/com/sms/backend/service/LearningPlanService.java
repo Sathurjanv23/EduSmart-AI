@@ -1,0 +1,164 @@
+package com.sms.backend.service;
+
+import com.sms.backend.dto.AcademicInsightResponse;
+import com.sms.backend.dto.LearningGoalRequest;
+import com.sms.backend.dto.StudyAssistantRequest;
+import com.sms.backend.dto.StudyAssistantResponse;
+import com.sms.backend.exception.ApiException;
+import com.sms.backend.model.LearningGoal;
+import com.sms.backend.model.LearningPlan;
+import com.sms.backend.model.StudyActivity;
+import com.sms.backend.repository.LearningGoalRepository;
+import com.sms.backend.repository.LearningPlanRepository;
+import com.sms.backend.repository.StudyActivityRepository;
+import com.sms.backend.security.TenantContext;
+import org.springframework.stereotype.Service;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+
+@Service
+public class LearningPlanService {
+
+    private final LearningPlanRepository planRepository;
+    private final LearningGoalRepository goalRepository;
+    private final StudyActivityRepository activityRepository;
+    private final PerformanceIntelligenceService intelligenceService;
+
+    public LearningPlanService(
+            LearningPlanRepository planRepository,
+            LearningGoalRepository goalRepository,
+            StudyActivityRepository activityRepository,
+            PerformanceIntelligenceService intelligenceService) {
+        this.planRepository = planRepository;
+        this.goalRepository = goalRepository;
+        this.activityRepository = activityRepository;
+        this.intelligenceService = intelligenceService;
+    }
+
+    public LearningPlan generatePlan(String studentId, int weeklyHoursTarget) {
+        AcademicInsightResponse insight = intelligenceService.evaluateStudent(studentId);
+        String schoolId = insight.schoolId() != null ? insight.schoolId() : TenantContext.getSchoolId();
+
+        List<String> priorities = insight.subjectAverages().entrySet().stream()
+                .sorted(Map.Entry.comparingByValue(Comparator.naturalOrder()))
+                .map(Map.Entry::getKey)
+                .toList();
+
+        LearningPlan plan = new LearningPlan();
+        plan.setSchoolId(schoolId);
+        plan.setStudentId(studentId);
+        plan.setTitle("Personalized Study Plan — " + insight.studentName());
+        plan.setSubjectPriorities(priorities);
+        plan.setWeeklyHoursTarget(Math.max(1, Math.min(weeklyHoursTarget, 40)));
+        plan.setDataCompleteness(insight.dataCompleteness());
+        plan.setStatus("ACTIVE");
+        plan.setGeneratedAt(Instant.now());
+        plan.setUpdatedAt(Instant.now());
+        LearningPlan saved = planRepository.save(plan);
+
+        LocalDate start = LocalDate.now();
+        List<String> topics = priorities.isEmpty() ? List.of("Core Revision") : priorities;
+        int dayOffset = 0;
+        for (String subject : topics) {
+            StudyActivity activity = new StudyActivity();
+            activity.setSchoolId(schoolId);
+            activity.setStudentId(studentId);
+            activity.setPlanId(saved.getId());
+            activity.setSubject(subject);
+            activity.setTitle("Focused revision: " + subject);
+            activity.setPurpose("Strengthen understanding based on published performance indicators");
+            activity.setScheduledDate(start.plusDays(dayOffset++));
+            activity.setEstimatedMinutes(45);
+            activity.setStatus("PLANNED");
+            activityRepository.save(activity);
+        }
+
+        return saved;
+    }
+
+    public List<LearningPlan> getPlansForStudent(String studentId) {
+        String schoolId = TenantContext.getSchoolId();
+        return schoolId != null
+                ? planRepository.findByStudentIdAndSchoolIdOrderByGeneratedAtDesc(studentId, schoolId)
+                : planRepository.findByStudentIdOrderByGeneratedAtDesc(studentId);
+    }
+
+    public LearningGoal createGoal(String studentId, LearningGoalRequest request) {
+        AcademicInsightResponse insight = intelligenceService.evaluateStudent(studentId);
+        LearningGoal goal = new LearningGoal();
+        goal.setSchoolId(insight.schoolId() != null ? insight.schoolId() : TenantContext.getSchoolId());
+        goal.setStudentId(studentId);
+        goal.setSubject(request.subject().trim());
+        goal.setTitle(request.title().trim());
+        goal.setTargetDescription(request.targetDescription());
+        goal.setTargetDate(request.targetDate());
+        goal.setPriority(request.priority() != null && !request.priority().isBlank() ? request.priority().trim() : "MEDIUM");
+        goal.setStatus(request.status() != null && !request.status().isBlank() ? request.status().trim() : "ACTIVE");
+        goal.setCreatedAt(LocalDateTime.now());
+        goal.setUpdatedAt(LocalDateTime.now());
+        return goalRepository.save(goal);
+    }
+
+    public List<LearningGoal> getGoalsForStudent(String studentId) {
+        String schoolId = TenantContext.getSchoolId();
+        return schoolId != null
+                ? goalRepository.findByStudentIdAndSchoolIdOrderByCreatedAtDesc(studentId, schoolId)
+                : goalRepository.findByStudentIdOrderByCreatedAtDesc(studentId);
+    }
+
+    public List<StudyActivity> getActivitiesForStudent(String studentId) {
+        String schoolId = TenantContext.getSchoolId();
+        return schoolId != null
+                ? activityRepository.findByStudentIdAndSchoolIdOrderByScheduledDateAsc(studentId, schoolId)
+                : activityRepository.findByStudentIdOrderByScheduledDateAsc(studentId);
+    }
+
+    public StudyActivity updateActivityStatus(String activityId, String status) {
+        String schoolId = TenantContext.getSchoolId();
+        StudyActivity activity = (schoolId != null
+                ? activityRepository.findByIdAndSchoolId(activityId, schoolId)
+                : activityRepository.findById(activityId))
+                .orElseThrow(() -> ApiException.notFound("Study activity"));
+
+        activity.setStatus(status.trim().toUpperCase());
+        if ("COMPLETED".equalsIgnoreCase(status.trim())) {
+            activity.setCompletedAt(LocalDateTime.now());
+        }
+        activity.setUpdatedAt(LocalDateTime.now());
+        return activityRepository.save(activity);
+    }
+
+    public StudyAssistantResponse askStudyAssistant(String studentId, StudyAssistantRequest request) {
+        AcademicInsightResponse insight = intelligenceService.evaluateStudent(studentId);
+        List<LearningGoal> goals = getGoalsForStudent(studentId);
+
+        List<String> steps = new ArrayList<>();
+        if (!insight.recommendations().isEmpty()) {
+            steps.addAll(insight.recommendations());
+        }
+        if (!goals.isEmpty()) {
+            steps.add("Align this session with your active goal: " + goals.get(0).getTitle());
+        }
+        if (steps.isEmpty()) {
+            steps.add("Break \"" + request.prompt().trim() + "\" into a 25-minute review and 15-minute practice block.");
+        }
+
+        String guidance = "Study guidance for \"" + request.prompt().trim()
+                + "\" based on your current academic profile (" + insight.dataCompleteness() + " data): "
+                + insight.explanation();
+
+        return new StudyAssistantResponse(
+                studentId,
+                guidance,
+                steps,
+                "RULE_BASED_GUIDANCE",
+                Instant.now()
+        );
+    }
+}

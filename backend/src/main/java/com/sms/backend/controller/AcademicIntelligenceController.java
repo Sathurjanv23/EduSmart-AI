@@ -2,6 +2,7 @@ package com.sms.backend.controller;
 
 import com.sms.backend.dto.AcademicInsightResponse;
 import com.sms.backend.dto.InterventionRequest;
+import com.sms.backend.dto.SchoolAnalyticsResponse;
 import com.sms.backend.model.StudentIntervention;
 import com.sms.backend.security.AcademicAccessService;
 import com.sms.backend.service.PerformanceIntelligenceService;
@@ -71,5 +72,20 @@ public class AcademicIntelligenceController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     public ResponseEntity<List<StudentIntervention>> getSchoolInterventions() {
         return ResponseEntity.ok(interventionService.getInterventionsForSchool());
+    }
+
+    @GetMapping("/classes/{classId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    public ResponseEntity<List<AcademicInsightResponse>> getClassInsights(
+            @PathVariable String classId,
+            Authentication authentication) {
+        accessService.requireTeacherClass(authentication, classId);
+        return ResponseEntity.ok(intelligenceService.getClassInsights(classId));
+    }
+
+    @GetMapping("/school/analytics")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<SchoolAnalyticsResponse> getSchoolAnalytics() {
+        return ResponseEntity.ok(intelligenceService.getSchoolAnalytics());
     }
 }

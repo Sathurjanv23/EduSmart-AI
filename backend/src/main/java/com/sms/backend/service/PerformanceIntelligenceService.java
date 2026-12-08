@@ -1,6 +1,7 @@
 package com.sms.backend.service;
 
 import com.sms.backend.dto.AcademicInsightResponse;
+import com.sms.backend.dto.SchoolAnalyticsResponse;
 import com.sms.backend.model.AcademicRiskLevel;
 import com.sms.backend.model.Attendance;
 import com.sms.backend.model.Marks;
@@ -24,14 +25,17 @@ public class PerformanceIntelligenceService {
     private final StudentService studentService;
     private final MarksService marksService;
     private final AttendanceService attendanceService;
+    private final StudentInterventionService interventionService;
 
     public PerformanceIntelligenceService(
             StudentService studentService,
             MarksService marksService,
-            AttendanceService attendanceService) {
+            AttendanceService attendanceService,
+            StudentInterventionService interventionService) {
         this.studentService = studentService;
         this.marksService = marksService;
         this.attendanceService = attendanceService;
+        this.interventionService = interventionService;
     }
 
     public AcademicInsightResponse evaluateStudent(String studentId) {
@@ -136,6 +140,51 @@ public class PerformanceIntelligenceService {
                 recommendations,
                 dataCompleteness,
                 explanation,
+                Instant.now()
+        );
+    }
+
+    public List<AcademicInsightResponse> getClassInsights(String classId) {
+        return studentService.getStudentsByClass(classId).stream()
+                .map(s -> evaluateStudent(s.id()))
+                .toList();
+    }
+
+    public SchoolAnalyticsResponse getSchoolAnalytics() {
+        List<AcademicInsightResponse> all = studentService.getAllStudents().stream()
+                .map(s -> evaluateStudent(s.id()))
+                .toList();
+
+        Map<AcademicRiskLevel, Long> distribution = new LinkedHashMap<>();
+        for (AcademicRiskLevel level : AcademicRiskLevel.values()) {
+            distribution.put(level, all.stream().filter(i -> i.riskLevel() == level).count());
+        }
+
+        List<Double> markValues = all.stream()
+                .map(AcademicInsightResponse::averageMarksPercentage)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        Double avgMarks = markValues.isEmpty() ? null
+                : Math.round((markValues.stream().mapToDouble(Double::doubleValue).average().orElse(0.0)) * 10.0) / 10.0;
+
+        List<Double> attendanceValues = all.stream()
+                .map(AcademicInsightResponse::attendanceRatePercentage)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        Double avgAttendance = attendanceValues.isEmpty() ? null
+                : Math.round((attendanceValues.stream().mapToDouble(Double::doubleValue).average().orElse(0.0)) * 10.0) / 10.0;
+
+        int openInterventions = (int) interventionService.getInterventionsForSchool().stream()
+                .filter(i -> "OPEN".equalsIgnoreCase(i.getStatus()) || "IN_PROGRESS".equalsIgnoreCase(i.getStatus()))
+                .count();
+
+        return new SchoolAnalyticsResponse(
+                TenantContext.getSchoolId(),
+                all.size(),
+                avgMarks,
+                avgAttendance,
+                distribution,
+                openInterventions,
                 Instant.now()
         );
     }

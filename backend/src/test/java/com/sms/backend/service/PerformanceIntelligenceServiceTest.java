@@ -22,12 +22,14 @@ class PerformanceIntelligenceServiceTest {
     @Mock private StudentService studentService;
     @Mock private MarksService marksService;
     @Mock private AttendanceService attendanceService;
+    @Mock private StudentInterventionService interventionService;
 
     private PerformanceIntelligenceService intelligenceService;
 
     @BeforeEach
     void setUp() {
-        intelligenceService = new PerformanceIntelligenceService(studentService, marksService, attendanceService);
+        intelligenceService = new PerformanceIntelligenceService(
+                studentService, marksService, attendanceService, interventionService);
     }
 
     @Test

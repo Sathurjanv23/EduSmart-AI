@@ -22,6 +22,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.sms.backend.dto.FileUploadResponse;
 import com.sms.backend.exception.ApiException;
+import com.sms.backend.security.TenantContext;
 
 @Service
 public class FileStorageService {
@@ -56,7 +57,11 @@ public class FileStorageService {
     public FileUploadResponse store(MultipartFile file) {
         validate(file);
         String extension = extension(file.getOriginalFilename());
-        String storedName = UUID.randomUUID() + "." + extension;
+        String schoolId = TenantContext.getSchoolId();
+        String prefix = (schoolId != null && !schoolId.isBlank())
+                ? schoolId.replaceAll("[^a-zA-Z0-9_-]", "_") + "__"
+                : "";
+        String storedName = prefix + UUID.randomUUID() + "." + extension;
         Path destination = resolve(storedName);
         try {
             Files.createDirectories(uploadRoot);
@@ -71,7 +76,7 @@ public class FileStorageService {
     }
 
     public static final String FILE_NAME_PATTERN =
-            "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+            "^(?:[a-zA-Z0-9_-]+__)?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
                     + "\\.(?i:pdf|png|jpg|jpeg|doc|docx|txt)$";
 
     public boolean isValidFileName(String fileName) {
@@ -82,6 +87,7 @@ public class FileStorageService {
         if (!isValidFileName(fileName)) {
             throw ApiException.badRequest("INVALID_FILE_NAME", "File name is invalid");
         }
+        enforceTenantOwnership(fileName);
         Path path = resolve(fileName);
         try {
             Resource resource = new UrlResource(path.toUri());
@@ -107,6 +113,7 @@ public class FileStorageService {
         if (!isValidFileName(fileName)) {
             throw ApiException.badRequest("INVALID_FILE_NAME", "File name is invalid");
         }
+        enforceTenantOwnership(fileName);
         Path path = resolve(fileName);
         try {
             if (!Files.deleteIfExists(path)) {
@@ -186,6 +193,17 @@ public class FileStorageService {
             throw ApiException.badRequest("INVALID_FILE_NAME", "File extension is required");
         }
         return safeName.substring(dot + 1).toLowerCase(Locale.ROOT);
+    }
+
+    private void enforceTenantOwnership(String fileName) {
+        String schoolId = TenantContext.getSchoolId();
+        if (schoolId == null || schoolId.isBlank()) {
+            return;
+        }
+        String expectedPrefix = schoolId.replaceAll("[^a-zA-Z0-9_-]", "_") + "__";
+        if (fileName.contains("__") && !fileName.startsWith(expectedPrefix)) {
+            throw ApiException.forbidden("Cross-tenant file access denied");
+        }
     }
 
     private Path resolve(String fileName) {

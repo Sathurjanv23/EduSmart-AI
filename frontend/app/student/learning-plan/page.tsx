@@ -1,0 +1,265 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { getCurrentStudent } from '@/app/services/studentService';
+import {
+  LearningGoal,
+  LearningPlan,
+  learningPlanService,
+  StudyActivity,
+  StudyAssistantResponse,
+} from '@/app/services/learningPlanService';
+import { ErrorState, LoadingState } from '@/components/AsyncState';
+
+export default function StudentLearningPlanPage() {
+  const [studentId, setStudentId] = useState<string | null>(null);
+  const [plans, setPlans] = useState<LearningPlan[]>([]);
+  const [goals, setGoals] = useState<LearningGoal[]>([]);
+  const [activities, setActivities] = useState<StudyActivity[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const [weeklyHours, setWeeklyHours] = useState(6);
+  const [generating, setGenerating] = useState(false);
+
+  const [goalSubject, setGoalSubject] = useState('');
+  const [goalTitle, setGoalTitle] = useState('');
+  const [savingGoal, setSavingGoal] = useState(false);
+
+  const [assistantPrompt, setAssistantPrompt] = useState('');
+  const [assistantReply, setAssistantReply] = useState<StudyAssistantResponse | null>(null);
+  const [asking, setAsking] = useState(false);
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const student = await getCurrentStudent();
+      setStudentId(student.id);
+      const [planList, goalList, activityList] = await Promise.all([
+        learningPlanService.getPlans(student.id),
+        learningPlanService.getGoals(student.id),
+        learningPlanService.getActivities(student.id),
+      ]);
+      setPlans(planList);
+      setGoals(goalList);
+      setActivities(activityList);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Could not load learning plan.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  const handleGeneratePlan = async () => {
+    if (!studentId) return;
+    setGenerating(true);
+    try {
+      const created = await learningPlanService.generatePlan(studentId, weeklyHours);
+      setPlans((prev) => [created, ...prev]);
+      const updatedActivities = await learningPlanService.getActivities(studentId);
+      setActivities(updatedActivities);
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const handleCreateGoal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!studentId || !goalSubject.trim() || !goalTitle.trim()) return;
+    setSavingGoal(true);
+    try {
+      const created = await learningPlanService.createGoal(studentId, {
+        subject: goalSubject.trim(),
+        title: goalTitle.trim(),
+      });
+      setGoals((prev) => [created, ...prev]);
+      setGoalSubject('');
+      setGoalTitle('');
+    } finally {
+      setSavingGoal(false);
+    }
+  };
+
+  const handleToggleActivity = async (activity: StudyActivity) => {
+    const nextStatus = activity.status === 'COMPLETED' ? 'PLANNED' : 'COMPLETED';
+    const updated = await learningPlanService.updateActivityStatus(activity.id, nextStatus);
+    setActivities((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+  };
+
+  const handleAskAssistant = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!studentId || !assistantPrompt.trim()) return;
+    setAsking(true);
+    try {
+      const reply = await learningPlanService.askAssistant(studentId, assistantPrompt.trim());
+      setAssistantReply(reply);
+    } finally {
+      setAsking(false);
+    }
+  };
+
+  if (loading) return <LoadingState label="Loading your learning plan..." />;
+  if (error) return <ErrorState message={error} onRetry={() => void loadAll()} />;
+
+  const activePlan = plans[0] ?? null;
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-black text-slate-900">Personalized Learning Plan</h1>
+          <p className="text-sm text-slate-500">
+            Manage your study priorities, goals, daily activities, and study assistant guidance.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <label htmlFor="weekly-hours" className="text-sm font-medium text-slate-700">
+            Weekly hrs
+          </label>
+          <input
+            id="weekly-hours"
+            type="number"
+            min={1}
+            max={40}
+            value={weeklyHours}
+            onChange={(e) => setWeeklyHours(Number(e.target.value) || 6)}
+            className="w-20 rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+          />
+          <button
+            type="button"
+            disabled={generating}
+            onClick={() => void handleGeneratePlan()}
+            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+          >
+            {generating ? 'Generating...' : 'Generate Plan'}
+          </button>
+        </div>
+      </header>
+
+      {activePlan ? (
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-lg font-semibold text-slate-900">{activePlan.title}</h2>
+          <p className="text-xs text-slate-500">
+            Target: {activePlan.weeklyHoursTarget} hrs/week · Priorities:{' '}
+            {activePlan.subjectPriorities.length > 0
+              ? activePlan.subjectPriorities.join(', ')
+              : 'General Revision'}
+          </p>
+        </section>
+      ) : (
+        <section className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600 shadow-sm">
+          No learning plan generated yet. Click &quot;Generate Plan&quot; to create one from your academic profile.
+        </section>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+          <h2 className="text-lg font-semibold text-slate-900">Study Activities</h2>
+          {activities.length === 0 ? (
+            <p className="text-sm text-slate-500">No study activities scheduled yet.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {activities.map((activity) => (
+                <li key={activity.id} className="flex items-center justify-between gap-3 py-3 text-sm">
+                  <div>
+                    <div className="font-medium text-slate-900">{activity.title}</div>
+                    <div className="text-xs text-slate-500">
+                      {activity.subject} · {activity.scheduledDate} · {activity.estimatedMinutes} min
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleToggleActivity(activity)}
+                    className={`rounded-lg px-3 py-1 text-xs font-medium ${
+                      activity.status === 'COMPLETED'
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    {activity.status}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+          <h2 className="text-lg font-semibold text-slate-900">Learning Goals</h2>
+          <form onSubmit={(e) => void handleCreateGoal(e)} className="flex flex-wrap gap-2">
+            <input
+              value={goalSubject}
+              onChange={(e) => setGoalSubject(e.target.value)}
+              placeholder="Subject"
+              required
+              className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+            />
+            <input
+              value={goalTitle}
+              onChange={(e) => setGoalTitle(e.target.value)}
+              placeholder="Goal title"
+              required
+              className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+            />
+            <button
+              type="submit"
+              disabled={savingGoal}
+              className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            >
+              {savingGoal ? 'Adding...' : 'Add Goal'}
+            </button>
+          </form>
+          {goals.length === 0 ? (
+            <p className="text-sm text-slate-500">No learning goals added yet.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {goals.map((goal) => (
+                <li key={goal.id} className="py-2.5 text-sm">
+                  <div className="font-medium text-slate-900">{goal.title}</div>
+                  <div className="text-xs text-slate-500">
+                    {goal.subject} · {goal.priority} · {goal.status}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+        <h2 className="text-lg font-semibold text-slate-900">Study Assistant</h2>
+        <form onSubmit={(e) => void handleAskAssistant(e)} className="flex gap-2">
+          <input
+            value={assistantPrompt}
+            onChange={(e) => setAssistantPrompt(e.target.value)}
+            placeholder="Ask for study guidance on a topic..."
+            required
+            className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          />
+          <button
+            type="submit"
+            disabled={asking}
+            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+          >
+            {asking ? 'Thinking...' : 'Get Guidance'}
+          </button>
+        </form>
+        {assistantReply && (
+          <div className="rounded-lg border border-slate-100 bg-slate-50 p-4 text-sm space-y-2">
+            <p className="font-medium text-slate-900">{assistantReply.guidance}</p>
+            <ul className="list-disc pl-5 text-slate-700 space-y-1">
+              {assistantReply.suggestedSteps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

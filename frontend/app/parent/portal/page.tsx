@@ -8,6 +8,7 @@ import { getAttendanceByStudent } from "@/app/services/attendanceService";
 import { getMarksByStudent } from "@/app/services/marksService";
 import { getParentChildren } from "@/app/services/studentService";
 import { intelligenceService, AcademicInsightResponse } from "@/app/services/intelligenceService";
+import { LearningGoal, LearningPlan, learningPlanService, StudyActivity } from "@/app/services/learningPlanService";
 import AcademicIntelligencePanel from "@/app/components/AcademicIntelligencePanel";
 import { Announcement, Assignment, AssignmentSubmission, AttendanceRecord, MarkRecord, Student } from "@/app/types/api";
 import { EmptyState, ErrorState, LoadingState } from "@/components/AsyncState";
@@ -24,6 +25,9 @@ export default function ParentPortalPage() {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [submissions, setSubmissions] = useState<AssignmentSubmission[]>([]);
   const [insight, setInsight] = useState<AcademicInsightResponse | null>(null);
+  const [learningPlans, setLearningPlans] = useState<LearningPlan[]>([]);
+  const [learningGoals, setLearningGoals] = useState<LearningGoal[]>([]);
+  const [studyActivities, setStudyActivities] = useState<StudyActivity[]>([]);
   const [tab, setTab] = useState<Tab>("attendance");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -69,8 +73,11 @@ export default function ParentPortalPage() {
       getStudentSubmissions(selectedId),
       getAllAnnouncements(),
       intelligenceService.getStudentInsights(selectedId).catch(() => null),
+      learningPlanService.getPlans(selectedId).catch(() => []),
+      learningPlanService.getGoals(selectedId).catch(() => []),
+      learningPlanService.getActivities(selectedId).catch(() => []),
     ])
-      .then(([attendanceData, marksData, assignmentData, submissionData, announcementData, insightData]) => {
+      .then(([attendanceData, marksData, assignmentData, submissionData, announcementData, insightData, planData, goalData, activityData]) => {
         // Discard stale response if a newer child selection has been initiated
         if (currentSeq !== requestSeq.current) return;
         setAttendance(attendanceData);
@@ -79,6 +86,9 @@ export default function ParentPortalPage() {
         setSubmissions(submissionData);
         setAnnouncements(announcementData);
         setInsight(insightData);
+        setLearningPlans(planData);
+        setLearningGoals(goalData);
+        setStudyActivities(activityData);
       })
       .catch((unknownError: unknown) => {
         if (currentSeq !== requestSeq.current) return;
@@ -164,6 +174,36 @@ export default function ParentPortalPage() {
           {selectedChild && (
             <>
               <AcademicIntelligencePanel insight={insight} />
+
+              <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 space-y-3">
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                  Learning Plan &amp; Study Progress
+                </h2>
+                {learningPlans.length === 0 && learningGoals.length === 0 && studyActivities.length === 0 ? (
+                  <p className="text-sm text-slate-500">No learning plan or goals recorded yet.</p>
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-3 text-sm">
+                    <div className="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/50">
+                      <div className="text-xs font-semibold text-slate-500">Active Plan</div>
+                      <div className="mt-1 font-bold text-slate-900 dark:text-white">
+                        {learningPlans[0]?.title ?? "None"}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/50">
+                      <div className="text-xs font-semibold text-slate-500">Learning Goals</div>
+                      <div className="mt-1 font-bold text-slate-900 dark:text-white">
+                        {learningGoals.length} goal(s)
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/50">
+                      <div className="text-xs font-semibold text-slate-500">Completed Activities</div>
+                      <div className="mt-1 font-bold text-slate-900 dark:text-white">
+                        {studyActivities.filter((a) => a.status === "COMPLETED").length} / {studyActivities.length}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </section>
 
               {/* Metric Highlights */}
               <div className="grid gap-4 sm:grid-cols-4">

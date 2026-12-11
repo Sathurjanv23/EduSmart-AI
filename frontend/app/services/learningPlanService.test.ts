@@ -37,4 +37,10 @@ describe('learningPlanService', () => {
       { method: 'POST', body: JSON.stringify({ prompt: 'Quadratic equations' }) },
     );
   });
+
+  it('fetches school learning analytics', async () => {
+    vi.mocked(apiService.apiRequest).mockResolvedValueOnce({ schoolId: 'school-1', totalPlans: 12 });
+    await learningPlanService.getSchoolAnalytics();
+    expect(apiService.apiRequest).toHaveBeenCalledWith('/api/learning-plans/school/analytics');
+  });
 });

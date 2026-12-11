@@ -86,4 +86,17 @@ export const learningPlanService = {
       `/api/learning-plans/students/${encodeURIComponent(studentId)}/assistant`,
       { method: 'POST', body: JSON.stringify({ prompt }) },
     ),
+
+  getSchoolAnalytics: () =>
+    apiRequest<LearningAnalyticsResponse>('/api/learning-plans/school/analytics'),
 };
+
+export interface LearningAnalyticsResponse {
+  schoolId: string;
+  totalPlans: number;
+  totalGoals: number;
+  completedGoals: number;
+  totalActivities: number;
+  completedActivities: number;
+  evaluatedAt: string;
+}

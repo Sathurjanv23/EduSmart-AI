@@ -1,6 +1,7 @@
 package com.sms.backend.service;
 
 import com.sms.backend.dto.AcademicInsightResponse;
+import com.sms.backend.dto.LearningAnalyticsResponse;
 import com.sms.backend.dto.LearningGoalRequest;
 import com.sms.backend.dto.StudyAssistantRequest;
 import com.sms.backend.dto.StudyAssistantResponse;
@@ -158,6 +159,32 @@ public class LearningPlanService {
                 guidance,
                 steps,
                 "RULE_BASED_GUIDANCE",
+                Instant.now()
+        );
+    }
+
+    public LearningAnalyticsResponse getSchoolLearningAnalytics() {
+        String schoolId = TenantContext.getSchoolId();
+        List<LearningPlan> plans = schoolId != null
+                ? planRepository.findAll().stream().filter(p -> schoolId.equals(p.getSchoolId())).toList()
+                : planRepository.findAll();
+        List<LearningGoal> goals = schoolId != null
+                ? goalRepository.findAll().stream().filter(g -> schoolId.equals(g.getSchoolId())).toList()
+                : goalRepository.findAll();
+        List<StudyActivity> activities = schoolId != null
+                ? activityRepository.findAll().stream().filter(a -> schoolId.equals(a.getSchoolId())).toList()
+                : activityRepository.findAll();
+
+        long completedGoals = goals.stream().filter(g -> "COMPLETED".equalsIgnoreCase(g.getStatus())).count();
+        long completedActivities = activities.stream().filter(a -> "COMPLETED".equalsIgnoreCase(a.getStatus())).count();
+
+        return new LearningAnalyticsResponse(
+                schoolId,
+                plans.size(),
+                goals.size(),
+                completedGoals,
+                activities.size(),
+                completedActivities,
                 Instant.now()
         );
     }

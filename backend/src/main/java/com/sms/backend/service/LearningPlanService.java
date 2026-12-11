@@ -134,6 +134,31 @@ public class LearningPlanService {
         return activityRepository.save(activity);
     }
 
+    public LearningGoal updateGoalStatus(String goalId, String status) {
+        String schoolId = TenantContext.getSchoolId();
+        LearningGoal goal = (schoolId != null
+                ? goalRepository.findByIdAndSchoolId(goalId, schoolId)
+                : goalRepository.findById(goalId))
+                .orElseThrow(() -> ApiException.notFound("Learning goal"));
+
+        goal.setStatus(status.trim().toUpperCase());
+        goal.setUpdatedAt(LocalDateTime.now());
+        return goalRepository.save(goal);
+    }
+
+    public StudyActivity rescheduleActivity(String activityId, LocalDate newDate) {
+        String schoolId = TenantContext.getSchoolId();
+        StudyActivity activity = (schoolId != null
+                ? activityRepository.findByIdAndSchoolId(activityId, schoolId)
+                : activityRepository.findById(activityId))
+                .orElseThrow(() -> ApiException.notFound("Study activity"));
+
+        activity.setScheduledDate(newDate);
+        activity.setStatus("RESCHEDULED");
+        activity.setUpdatedAt(LocalDateTime.now());
+        return activityRepository.save(activity);
+    }
+
     public StudyAssistantResponse askStudyAssistant(String studentId, StudyAssistantRequest request) {
         AcademicInsightResponse insight = intelligenceService.evaluateStudent(studentId);
         List<LearningGoal> goals = getGoalsForStudent(studentId);

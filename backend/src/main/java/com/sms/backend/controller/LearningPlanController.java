@@ -1,5 +1,6 @@
 package com.sms.backend.controller;
 
+import com.sms.backend.dto.LearningAnalyticsResponse;
 import com.sms.backend.dto.LearningGoalRequest;
 import com.sms.backend.dto.StudyAssistantRequest;
 import com.sms.backend.dto.StudyAssistantResponse;
@@ -93,5 +94,11 @@ public class LearningPlanController {
             Authentication authentication) {
         accessService.requireStudentAccess(authentication, studentId);
         return ResponseEntity.ok(learningPlanService.askStudyAssistant(studentId, request));
+    }
+
+    @GetMapping("/school/analytics")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<LearningAnalyticsResponse> getSchoolLearningAnalytics() {
+        return ResponseEntity.ok(learningPlanService.getSchoolLearningAnalytics());
     }
 }

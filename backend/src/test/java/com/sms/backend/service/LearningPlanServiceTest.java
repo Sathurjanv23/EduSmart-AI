@@ -96,4 +96,34 @@ class LearningPlanServiceTest {
         assertEquals("RULE_BASED_GUIDANCE", response.mode());
         assertFalse(response.suggestedSteps().isEmpty());
     }
+
+    @Test
+    void generatePlanSupersedesPreviousActivePlanAndPreservesCompletedActivities() {
+        AcademicInsightResponse insight = new AcademicInsightResponse(
+                "stu-1", "Alice", "school-a", "10-A", 65.0, 88.0,
+                1, 5, Map.of("Math", 52.0, "Science", 78.0), AcademicRiskLevel.NO_WARNING,
+                List.of(), List.of("Focus on Math"), "COMPLETE", "Needs math support.", Instant.now());
+
+        LearningPlan oldPlan = new LearningPlan();
+        oldPlan.setId("plan-old");
+        oldPlan.setStudentId("stu-1");
+        oldPlan.setStatus("ACTIVE");
+
+        StudyActivity completedMath = new StudyActivity();
+        completedMath.setId("act-done");
+        completedMath.setSubject("Math");
+        completedMath.setStatus("COMPLETED");
+
+        when(intelligenceService.evaluateStudent("stu-1")).thenReturn(insight);
+        when(planRepository.findByStudentIdOrderByGeneratedAtDesc("stu-1")).thenReturn(List.of(oldPlan));
+        when(activityRepository.findByStudentIdOrderByScheduledDateAsc("stu-1")).thenReturn(List.of(completedMath));
+        when(planRepository.save(any(LearningPlan.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(activityRepository.save(any(StudyActivity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        LearningPlan regenerated = learningPlanService.generatePlan("stu-1", 6);
+
+        assertEquals("ACTIVE", regenerated.getStatus());
+        assertEquals("SUPERSEDED", oldPlan.getStatus());
+        verify(activityRepository, times(1)).save(any(StudyActivity.class));
+    }
 }

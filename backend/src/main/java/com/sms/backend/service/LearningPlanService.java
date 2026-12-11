@@ -50,6 +50,20 @@ public class LearningPlanService {
                 .map(Map.Entry::getKey)
                 .toList();
 
+        List<LearningPlan> existingPlans = getPlansForStudent(studentId);
+        for (LearningPlan existing : existingPlans) {
+            if ("ACTIVE".equalsIgnoreCase(existing.getStatus())) {
+                existing.setStatus("SUPERSEDED");
+                existing.setUpdatedAt(Instant.now());
+                planRepository.save(existing);
+            }
+        }
+
+        java.util.Set<String> completedSubjects = getActivitiesForStudent(studentId).stream()
+                .filter(a -> "COMPLETED".equalsIgnoreCase(a.getStatus()) && a.getSubject() != null)
+                .map(a -> a.getSubject().trim().toLowerCase(java.util.Locale.ROOT))
+                .collect(java.util.stream.Collectors.toSet());
+
         LearningPlan plan = new LearningPlan();
         plan.setSchoolId(schoolId);
         plan.setStudentId(studentId);
@@ -66,6 +80,9 @@ public class LearningPlanService {
         List<String> topics = priorities.isEmpty() ? List.of("Core Revision") : priorities;
         int dayOffset = 0;
         for (String subject : topics) {
+            if (completedSubjects.contains(subject.trim().toLowerCase(java.util.Locale.ROOT))) {
+                continue;
+            }
             StudyActivity activity = new StudyActivity();
             activity.setSchoolId(schoolId);
             activity.setStudentId(studentId);

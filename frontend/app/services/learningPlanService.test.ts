@@ -37,4 +37,20 @@ describe('learningPlanService', () => {
       { method: 'POST', body: JSON.stringify({ prompt: 'Quadratic equations' }) },
     );
   });
+
+  it('updates goal status and reschedules activity', async () => {
+    vi.mocked(apiService.apiRequest).mockResolvedValueOnce({ id: 'goal-1', status: 'COMPLETED' });
+    await learningPlanService.updateGoalStatus('goal-1', 'COMPLETED');
+    expect(apiService.apiRequest).toHaveBeenCalledWith(
+      '/api/learning-plans/goals/goal-1/status?status=COMPLETED',
+      { method: 'PATCH' },
+    );
+
+    vi.mocked(apiService.apiRequest).mockResolvedValueOnce({ id: 'act-1', status: 'RESCHEDULED' });
+    await learningPlanService.rescheduleActivity('act-1', '2026-12-15');
+    expect(apiService.apiRequest).toHaveBeenCalledWith(
+      '/api/learning-plans/activities/act-1/reschedule?scheduledDate=2026-12-15',
+      { method: 'PATCH' },
+    );
+  });
 });

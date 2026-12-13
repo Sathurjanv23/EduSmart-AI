@@ -85,6 +85,22 @@ public class LearningPlanController {
         return ResponseEntity.ok(learningPlanService.updateActivityStatus(activityId, status));
     }
 
+    @PatchMapping("/goals/{goalId}/status")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
+    public ResponseEntity<LearningGoal> updateGoalStatus(
+            @PathVariable String goalId,
+            @RequestParam String status) {
+        return ResponseEntity.ok(learningPlanService.updateGoalStatus(goalId, status));
+    }
+
+    @PatchMapping("/activities/{activityId}/reschedule")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
+    public ResponseEntity<StudyActivity> rescheduleActivity(
+            @PathVariable String activityId,
+            @RequestParam java.time.LocalDate scheduledDate) {
+        return ResponseEntity.ok(learningPlanService.rescheduleActivity(activityId, scheduledDate));
+    }
+
     @PostMapping("/students/{studentId}/assistant")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
     public ResponseEntity<StudyAssistantResponse> askAssistant(

@@ -91,6 +91,20 @@ export default function StudentLearningPlanPage() {
     setActivities((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
   };
 
+  const handleRescheduleActivity = async (activity: StudyActivity) => {
+    const base = new Date(activity.scheduledDate || Date.now());
+    base.setDate(base.getDate() + 1);
+    const nextDate = base.toISOString().slice(0, 10);
+    const updated = await learningPlanService.rescheduleActivity(activity.id, nextDate);
+    setActivities((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+  };
+
+  const handleCompleteGoal = async (goal: LearningGoal) => {
+    const nextStatus = goal.status === 'COMPLETED' ? 'ACTIVE' : 'COMPLETED';
+    const updated = await learningPlanService.updateGoalStatus(goal.id, nextStatus);
+    setGoals((prev) => prev.map((g) => (g.id === updated.id ? updated : g)));
+  };
+
   const handleAskAssistant = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!studentId || !assistantPrompt.trim()) return;
@@ -172,17 +186,26 @@ export default function StudentLearningPlanPage() {
                       {activity.subject} · {activity.scheduledDate} · {activity.estimatedMinutes} min
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleToggleActivity(activity)}
-                    className={`rounded-lg px-3 py-1 text-xs font-medium ${
-                      activity.status === 'COMPLETED'
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                    }`}
-                  >
-                    {activity.status}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleRescheduleActivity(activity)}
+                      className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                    >
+                      +1 Day
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleActivity(activity)}
+                      className={`rounded-lg px-3 py-1 text-xs font-medium ${
+                        activity.status === 'COMPLETED'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      }`}
+                    >
+                      {activity.status}
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -219,11 +242,24 @@ export default function StudentLearningPlanPage() {
           ) : (
             <ul className="divide-y divide-slate-100">
               {goals.map((goal) => (
-                <li key={goal.id} className="py-2.5 text-sm">
-                  <div className="font-medium text-slate-900">{goal.title}</div>
-                  <div className="text-xs text-slate-500">
-                    {goal.subject} · {goal.priority} · {goal.status}
+                <li key={goal.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                  <div>
+                    <div className="font-medium text-slate-900">{goal.title}</div>
+                    <div className="text-xs text-slate-500">
+                      {goal.subject} · {goal.priority} · {goal.status}
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleCompleteGoal(goal)}
+                    className={`rounded-lg px-3 py-1 text-xs font-medium ${
+                      goal.status === 'COMPLETED'
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    {goal.status === 'COMPLETED' ? 'Completed' : 'Mark Complete'}
+                  </button>
                 </li>
               ))}
             </ul>

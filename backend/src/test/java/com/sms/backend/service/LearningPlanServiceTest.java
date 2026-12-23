@@ -96,4 +96,14 @@ class LearningPlanServiceTest {
         assertEquals("RULE_BASED_GUIDANCE", response.mode());
         assertFalse(response.suggestedSteps().isEmpty());
     }
+
+    @Test
+    void updateGoalStatusBlocksCrossTenantAccess() {
+        TenantContext.setSchoolId("school-a");
+        when(goalRepository.findByIdAndSchoolId("goal-b", "school-a")).thenReturn(Optional.empty());
+
+        assertThrows(ApiException.class, () -> learningPlanService.updateGoalStatus("goal-b", "COMPLETED"));
+        verify(goalRepository).findByIdAndSchoolId("goal-b", "school-a");
+        verify(goalRepository, never()).findById("goal-b");
+    }
 }

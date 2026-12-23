@@ -161,6 +161,9 @@ public class LearningPlanService {
     }
 
     public StudyAssistantResponse askStudyAssistant(String studentId, StudyAssistantRequest request) {
+        if (request == null || request.prompt() == null || request.prompt().isBlank()) {
+            throw ApiException.badRequest("INVALID_PROMPT", "Study assistant prompt is required.");
+        }
         AcademicInsightResponse insight = intelligenceService.evaluateStudent(studentId);
         List<LearningGoal> goals = getGoalsForStudent(studentId);
 

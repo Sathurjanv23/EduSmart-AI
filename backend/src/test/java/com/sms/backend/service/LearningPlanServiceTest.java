@@ -98,6 +98,12 @@ class LearningPlanServiceTest {
     }
 
     @Test
+    void askStudyAssistantRejectsBlankPrompt() {
+        assertThrows(ApiException.class, () -> learningPlanService.askStudyAssistant(
+                "stu-1", new StudyAssistantRequest("   ")));
+    }
+
+    @Test
     void updateGoalStatusBlocksCrossTenantAccess() {
         TenantContext.setSchoolId("school-a");
         when(goalRepository.findByIdAndSchoolId("goal-b", "school-a")).thenReturn(Optional.empty());

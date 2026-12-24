@@ -38,6 +38,12 @@ describe('learningPlanService', () => {
     );
   });
 
+  it('fetches school learning analytics', async () => {
+    vi.mocked(apiService.apiRequest).mockResolvedValueOnce({ schoolId: 'school-1', totalPlans: 12 });
+    await learningPlanService.getSchoolAnalytics();
+    expect(apiService.apiRequest).toHaveBeenCalledWith('/api/learning-plans/school/analytics');
+  });
+
   it('updates goal status and reschedules activity', async () => {
     vi.mocked(apiService.apiRequest).mockResolvedValueOnce({ id: 'goal-1', status: 'COMPLETED' });
     await learningPlanService.updateGoalStatus('goal-1', 'COMPLETED');

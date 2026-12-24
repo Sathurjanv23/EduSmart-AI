@@ -101,6 +101,21 @@ export const learningPlanService = {
 
   getSchoolAnalytics: () =>
     apiRequest<LearningAnalyticsResponse>('/api/learning-plans/school/analytics'),
+
+  createActivity: (
+    studentId: string,
+    payload: { subject: string; title: string; purpose?: string; scheduledDate?: string; estimatedMinutes?: number },
+  ) =>
+    apiRequest<StudyActivity>(
+      `/api/learning-plans/students/${encodeURIComponent(studentId)}/activities`,
+      { method: 'POST', body: JSON.stringify(payload) },
+    ),
+
+  deleteGoal: (goalId: string) =>
+    apiRequest<void>(`/api/learning-plans/goals/${encodeURIComponent(goalId)}`, { method: 'DELETE' }),
+
+  deleteActivity: (activityId: string) =>
+    apiRequest<void>(`/api/learning-plans/activities/${encodeURIComponent(activityId)}`, { method: 'DELETE' }),
 };
 
 export interface LearningAnalyticsResponse {

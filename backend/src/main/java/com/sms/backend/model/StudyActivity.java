@@ -1,6 +1,8 @@
 package com.sms.backend.model;
 
 import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.index.CompoundIndexes;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
@@ -8,6 +10,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Document(collection = "study_activities")
+@CompoundIndexes({
+        @CompoundIndex(name = "idx_study_activity_school_student_date", def = "{'schoolId': 1, 'studentId': 1, 'scheduledDate': 1}"),
+        @CompoundIndex(name = "idx_study_activity_school_plan_date", def = "{'schoolId': 1, 'planId': 1, 'scheduledDate': 1}")
+})
 public class StudyActivity {
     @Id
     private String id;

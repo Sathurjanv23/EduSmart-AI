@@ -122,6 +122,28 @@ public class LearningPlanController {
         return ResponseEntity.ok(learningPlanService.rescheduleActivity(activityId, scheduledDate));
     }
 
+    @DeleteMapping("/goals/{goalId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
+    public ResponseEntity<Void> deleteGoal(
+            @PathVariable String goalId,
+            Authentication authentication) {
+        LearningGoal existing = learningPlanService.getGoalById(goalId);
+        accessService.requireStudentAccess(authentication, existing.getStudentId());
+        learningPlanService.deleteGoal(goalId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/activities/{activityId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
+    public ResponseEntity<Void> deleteActivity(
+            @PathVariable String activityId,
+            Authentication authentication) {
+        StudyActivity existing = learningPlanService.getActivityById(activityId);
+        accessService.requireStudentAccess(authentication, existing.getStudentId());
+        learningPlanService.deleteActivity(activityId);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/students/{studentId}/assistant")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
     public ResponseEntity<StudyAssistantResponse> askAssistant(

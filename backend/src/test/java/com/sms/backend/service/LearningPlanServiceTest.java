@@ -173,4 +173,16 @@ class LearningPlanServiceTest {
         assertEquals(60, saved.getEstimatedMinutes());
         assertEquals("PLANNED", saved.getStatus());
     }
+
+    @Test
+    void deleteGoalAndActivityRespectTenantIsolation() {
+        TenantContext.setSchoolId("school-a");
+        when(goalRepository.findByIdAndSchoolId("goal-b", "school-a")).thenReturn(Optional.empty());
+        when(activityRepository.findByIdAndSchoolId("act-b", "school-a")).thenReturn(Optional.empty());
+
+        assertThrows(ApiException.class, () -> learningPlanService.deleteGoal("goal-b"));
+        assertThrows(ApiException.class, () -> learningPlanService.deleteActivity("act-b"));
+        verify(goalRepository, never()).delete(any());
+        verify(activityRepository, never()).delete(any());
+    }
 }

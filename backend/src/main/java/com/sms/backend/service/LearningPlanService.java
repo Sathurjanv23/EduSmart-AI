@@ -201,6 +201,16 @@ public class LearningPlanService {
         return activityRepository.save(activity);
     }
 
+    public void deleteGoal(String goalId) {
+        LearningGoal goal = getGoalById(goalId);
+        goalRepository.delete(goal);
+    }
+
+    public void deleteActivity(String activityId) {
+        StudyActivity activity = getActivityById(activityId);
+        activityRepository.delete(activity);
+    }
+
     public StudyAssistantResponse askStudyAssistant(String studentId, StudyAssistantRequest request) {
         AcademicInsightResponse insight = intelligenceService.evaluateStudent(studentId);
         List<LearningGoal> goals = getGoalsForStudent(studentId);

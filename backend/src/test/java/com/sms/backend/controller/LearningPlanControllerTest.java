@@ -120,4 +120,24 @@ class LearningPlanControllerTest {
         assertEquals("act-9", response.getBody().getId());
         verify(accessService).requireStudentAccess(auth, "stu-1");
     }
+
+    @Test
+    void deleteGoalAndActivityBlockCrossStudentIdor() {
+        Authentication auth = new TestingAuthenticationToken("other@schoola.edu", "pw", "ROLE_STUDENT");
+        LearningGoal goal = new LearningGoal();
+        goal.setId("goal-1");
+        goal.setStudentId("stu-1");
+        StudyActivity act = new StudyActivity();
+        act.setId("act-1");
+        act.setStudentId("stu-1");
+
+        when(learningPlanService.getGoalById("goal-1")).thenReturn(goal);
+        when(learningPlanService.getActivityById("act-1")).thenReturn(act);
+        doThrow(ApiException.forbidden("Access denied")).when(accessService).requireStudentAccess(auth, "stu-1");
+
+        assertThrows(ApiException.class, () -> controller.deleteGoal("goal-1", auth));
+        assertThrows(ApiException.class, () -> controller.deleteActivity("act-1", auth));
+        verify(learningPlanService, never()).deleteGoal(any());
+        verify(learningPlanService, never()).deleteActivity(any());
+    }
 }

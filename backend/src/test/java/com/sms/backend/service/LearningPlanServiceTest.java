@@ -106,4 +106,22 @@ class LearningPlanServiceTest {
         verify(goalRepository).findByIdAndSchoolId("goal-b", "school-a");
         verify(goalRepository, never()).findById("goal-b");
     }
+
+    @Test
+    void updateActivityStatusRejectsUnsupportedStatus() {
+        assertThrows(ApiException.class, () -> learningPlanService.updateActivityStatus("act-1", "HACKED"));
+        verify(activityRepository, never()).save(any());
+    }
+
+    @Test
+    void updateGoalStatusRejectsUnsupportedStatus() {
+        assertThrows(ApiException.class, () -> learningPlanService.updateGoalStatus("goal-1", "INVALID_STATE"));
+        verify(goalRepository, never()).save(any());
+    }
+
+    @Test
+    void rescheduleActivityRejectsNullDate() {
+        assertThrows(ApiException.class, () -> learningPlanService.rescheduleActivity("act-1", null));
+        verify(activityRepository, never()).save(any());
+    }
 }

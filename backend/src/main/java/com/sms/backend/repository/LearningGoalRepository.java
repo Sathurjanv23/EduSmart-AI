@@ -12,4 +12,5 @@ public interface LearningGoalRepository extends MongoRepository<LearningGoal, St
     Optional<LearningGoal> findByIdAndSchoolId(String id, String schoolId);
     List<LearningGoal> findByStudentIdOrderByCreatedAtDesc(String studentId);
     List<LearningGoal> findByStudentIdAndSchoolIdOrderByCreatedAtDesc(String studentId, String schoolId);
+    List<LearningGoal> findBySchoolId(String schoolId);
 }

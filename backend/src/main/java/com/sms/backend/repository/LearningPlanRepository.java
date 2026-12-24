@@ -12,4 +12,5 @@ public interface LearningPlanRepository extends MongoRepository<LearningPlan, St
     Optional<LearningPlan> findByIdAndSchoolId(String id, String schoolId);
     List<LearningPlan> findByStudentIdOrderByGeneratedAtDesc(String studentId);
     List<LearningPlan> findByStudentIdAndSchoolIdOrderByGeneratedAtDesc(String studentId, String schoolId);
+    List<LearningPlan> findBySchoolId(String schoolId);
 }

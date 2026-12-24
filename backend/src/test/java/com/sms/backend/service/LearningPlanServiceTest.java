@@ -98,6 +98,12 @@ class LearningPlanServiceTest {
     }
 
     @Test
+    void askStudyAssistantRejectsBlankPrompt() {
+        assertThrows(ApiException.class, () -> learningPlanService.askStudyAssistant(
+                "stu-1", new StudyAssistantRequest("   ")));
+    }
+
+    @Test
     void generatePlanSupersedesPreviousActivePlanAndPreservesCompletedActivities() {
         AcademicInsightResponse insight = new AcademicInsightResponse(
                 "stu-1", "Alice", "school-a", "10-A", 65.0, 88.0,

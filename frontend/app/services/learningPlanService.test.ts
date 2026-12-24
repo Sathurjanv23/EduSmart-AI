@@ -59,4 +59,22 @@ describe('learningPlanService', () => {
       { method: 'PATCH' },
     );
   });
+
+  it('creates custom study activity and deletes goals/activities', async () => {
+    const payload = { subject: 'Physics', title: 'Optics practice', estimatedMinutes: 45 };
+    vi.mocked(apiService.apiRequest).mockResolvedValueOnce({ id: 'act-9', ...payload });
+    await learningPlanService.createActivity('stu-1', payload);
+    expect(apiService.apiRequest).toHaveBeenCalledWith(
+      '/api/learning-plans/students/stu-1/activities',
+      { method: 'POST', body: JSON.stringify(payload) },
+    );
+
+    vi.mocked(apiService.apiRequest).mockResolvedValueOnce(undefined);
+    await learningPlanService.deleteGoal('goal-1');
+    expect(apiService.apiRequest).toHaveBeenCalledWith('/api/learning-plans/goals/goal-1', { method: 'DELETE' });
+
+    vi.mocked(apiService.apiRequest).mockResolvedValueOnce(undefined);
+    await learningPlanService.deleteActivity('act-1');
+    expect(apiService.apiRequest).toHaveBeenCalledWith('/api/learning-plans/activities/act-1', { method: 'DELETE' });
+  });
 });

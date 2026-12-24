@@ -77,4 +77,13 @@ describe('learningPlanService', () => {
     await learningPlanService.deleteActivity('act-1');
     expect(apiService.apiRequest).toHaveBeenCalledWith('/api/learning-plans/activities/act-1', { method: 'DELETE' });
   });
+
+  it('updates weekly study hours target for an active plan', async () => {
+    vi.mocked(apiService.apiRequest).mockResolvedValueOnce({ id: 'plan-1', weeklyHoursTarget: 10 });
+    await learningPlanService.updateWeeklyHours('plan-1', 10);
+    expect(apiService.apiRequest).toHaveBeenCalledWith(
+      '/api/learning-plans/plan-1/weekly-hours?weeklyHours=10',
+      { method: 'PATCH' },
+    );
+  });
 });

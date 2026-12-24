@@ -116,6 +116,12 @@ export const learningPlanService = {
 
   deleteActivity: (activityId: string) =>
     apiRequest<void>(`/api/learning-plans/activities/${encodeURIComponent(activityId)}`, { method: 'DELETE' }),
+
+  updateWeeklyHours: (planId: string, weeklyHours: number) =>
+    apiRequest<LearningPlan>(
+      `/api/learning-plans/${encodeURIComponent(planId)}/weekly-hours?weeklyHours=${encodeURIComponent(String(weeklyHours))}`,
+      { method: 'PATCH' },
+    ),
 };
 
 export interface LearningAnalyticsResponse {

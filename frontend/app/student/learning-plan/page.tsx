@@ -21,6 +21,7 @@ export default function StudentLearningPlanPage() {
 
   const [weeklyHours, setWeeklyHours] = useState(6);
   const [generating, setGenerating] = useState(false);
+  const [updatingHours, setUpdatingHours] = useState(false);
 
   const [goalSubject, setGoalSubject] = useState('');
   const [goalTitle, setGoalTitle] = useState('');
@@ -71,6 +72,16 @@ export default function StudentLearningPlanPage() {
       setActivities(updatedActivities);
     } finally {
       setGenerating(false);
+    }
+  };
+
+  const handleUpdateWeeklyHours = async (planId: string) => {
+    setUpdatingHours(true);
+    try {
+      const updated = await learningPlanService.updateWeeklyHours(planId, weeklyHours);
+      setPlans((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+    } finally {
+      setUpdatingHours(false);
     }
   };
 
@@ -192,6 +203,16 @@ export default function StudentLearningPlanPage() {
           >
             {generating ? 'Generating...' : 'Generate Plan'}
           </button>
+          {activePlan && (
+            <button
+              type="button"
+              disabled={updatingHours}
+              onClick={() => void handleUpdateWeeklyHours(activePlan.id)}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              {updatingHours ? 'Saving...' : 'Save Hours'}
+            </button>
+          )}
         </div>
       </header>
 

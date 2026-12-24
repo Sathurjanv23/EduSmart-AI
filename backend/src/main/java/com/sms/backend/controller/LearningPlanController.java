@@ -1,5 +1,6 @@
 package com.sms.backend.controller;
 
+import com.sms.backend.dto.LearningAnalyticsResponse;
 import com.sms.backend.dto.LearningGoalRequest;
 import com.sms.backend.dto.StudyAssistantRequest;
 import com.sms.backend.dto.StudyAssistantResponse;
@@ -85,6 +86,22 @@ public class LearningPlanController {
         return ResponseEntity.ok(learningPlanService.updateActivityStatus(activityId, status));
     }
 
+    @PatchMapping("/goals/{goalId}/status")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
+    public ResponseEntity<LearningGoal> updateGoalStatus(
+            @PathVariable String goalId,
+            @RequestParam String status) {
+        return ResponseEntity.ok(learningPlanService.updateGoalStatus(goalId, status));
+    }
+
+    @PatchMapping("/activities/{activityId}/reschedule")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
+    public ResponseEntity<StudyActivity> rescheduleActivity(
+            @PathVariable String activityId,
+            @RequestParam java.time.LocalDate scheduledDate) {
+        return ResponseEntity.ok(learningPlanService.rescheduleActivity(activityId, scheduledDate));
+    }
+
     @PostMapping("/students/{studentId}/assistant")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
     public ResponseEntity<StudyAssistantResponse> askAssistant(
@@ -93,5 +110,11 @@ public class LearningPlanController {
             Authentication authentication) {
         accessService.requireStudentAccess(authentication, studentId);
         return ResponseEntity.ok(learningPlanService.askStudyAssistant(studentId, request));
+    }
+
+    @GetMapping("/school/analytics")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<LearningAnalyticsResponse> getSchoolLearningAnalytics() {
+        return ResponseEntity.ok(learningPlanService.getSchoolLearningAnalytics());
     }
 }

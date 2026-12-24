@@ -81,6 +81,18 @@ export const learningPlanService = {
       { method: 'PATCH' },
     ),
 
+  updateGoalStatus: (goalId: string, status: string) =>
+    apiRequest<LearningGoal>(
+      `/api/learning-plans/goals/${encodeURIComponent(goalId)}/status?status=${encodeURIComponent(status)}`,
+      { method: 'PATCH' },
+    ),
+
+  rescheduleActivity: (activityId: string, scheduledDate: string) =>
+    apiRequest<StudyActivity>(
+      `/api/learning-plans/activities/${encodeURIComponent(activityId)}/reschedule?scheduledDate=${encodeURIComponent(scheduledDate)}`,
+      { method: 'PATCH' },
+    ),
+
   askAssistant: (studentId: string, prompt: string) =>
     apiRequest<StudyAssistantResponse>(
       `/api/learning-plans/students/${encodeURIComponent(studentId)}/assistant`,

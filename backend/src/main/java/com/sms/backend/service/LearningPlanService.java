@@ -1,6 +1,7 @@
 package com.sms.backend.service;
 
 import com.sms.backend.dto.AcademicInsightResponse;
+import com.sms.backend.dto.LearningAnalyticsResponse;
 import com.sms.backend.dto.LearningGoalRequest;
 import com.sms.backend.dto.StudyAssistantRequest;
 import com.sms.backend.dto.StudyAssistantResponse;
@@ -151,6 +152,31 @@ public class LearningPlanService {
         return activityRepository.save(activity);
     }
 
+    public LearningGoal updateGoalStatus(String goalId, String status) {
+        String schoolId = TenantContext.getSchoolId();
+        LearningGoal goal = (schoolId != null
+                ? goalRepository.findByIdAndSchoolId(goalId, schoolId)
+                : goalRepository.findById(goalId))
+                .orElseThrow(() -> ApiException.notFound("Learning goal"));
+
+        goal.setStatus(status.trim().toUpperCase());
+        goal.setUpdatedAt(LocalDateTime.now());
+        return goalRepository.save(goal);
+    }
+
+    public StudyActivity rescheduleActivity(String activityId, LocalDate newDate) {
+        String schoolId = TenantContext.getSchoolId();
+        StudyActivity activity = (schoolId != null
+                ? activityRepository.findByIdAndSchoolId(activityId, schoolId)
+                : activityRepository.findById(activityId))
+                .orElseThrow(() -> ApiException.notFound("Study activity"));
+
+        activity.setScheduledDate(newDate);
+        activity.setStatus("RESCHEDULED");
+        activity.setUpdatedAt(LocalDateTime.now());
+        return activityRepository.save(activity);
+    }
+
     public StudyAssistantResponse askStudyAssistant(String studentId, StudyAssistantRequest request) {
         AcademicInsightResponse insight = intelligenceService.evaluateStudent(studentId);
         List<LearningGoal> goals = getGoalsForStudent(studentId);
@@ -175,6 +201,32 @@ public class LearningPlanService {
                 guidance,
                 steps,
                 "RULE_BASED_GUIDANCE",
+                Instant.now()
+        );
+    }
+
+    public LearningAnalyticsResponse getSchoolLearningAnalytics() {
+        String schoolId = TenantContext.getSchoolId();
+        List<LearningPlan> plans = schoolId != null
+                ? planRepository.findAll().stream().filter(p -> schoolId.equals(p.getSchoolId())).toList()
+                : planRepository.findAll();
+        List<LearningGoal> goals = schoolId != null
+                ? goalRepository.findAll().stream().filter(g -> schoolId.equals(g.getSchoolId())).toList()
+                : goalRepository.findAll();
+        List<StudyActivity> activities = schoolId != null
+                ? activityRepository.findAll().stream().filter(a -> schoolId.equals(a.getSchoolId())).toList()
+                : activityRepository.findAll();
+
+        long completedGoals = goals.stream().filter(g -> "COMPLETED".equalsIgnoreCase(g.getStatus())).count();
+        long completedActivities = activities.stream().filter(a -> "COMPLETED".equalsIgnoreCase(a.getStatus())).count();
+
+        return new LearningAnalyticsResponse(
+                schoolId,
+                plans.size(),
+                goals.size(),
+                completedGoals,
+                activities.size(),
+                completedActivities,
                 Instant.now()
         );
     }

@@ -1,6 +1,7 @@
 package com.sms.backend.model;
 
 import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
@@ -9,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Document(collection = "learning_plans")
+@CompoundIndex(name = "idx_learning_plan_school_student_generated", def = "{'schoolId': 1, 'studentId': 1, 'generatedAt': -1}")
 public class LearningPlan {
     @Id
     private String id;

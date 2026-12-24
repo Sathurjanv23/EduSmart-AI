@@ -2,7 +2,10 @@ package com.sms.backend.controller;
 
 import com.sms.backend.dto.StudyAssistantRequest;
 import com.sms.backend.dto.StudyAssistantResponse;
+import com.sms.backend.exception.ApiException;
+import com.sms.backend.model.LearningGoal;
 import com.sms.backend.model.LearningPlan;
+import com.sms.backend.model.StudyActivity;
 import com.sms.backend.security.AcademicAccessService;
 import com.sms.backend.service.LearningPlanService;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,6 +18,7 @@ import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.Authentication;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -60,5 +64,44 @@ class LearningPlanControllerTest {
         assertEquals(200, response.getStatusCode().value());
         assertEquals("RULE_BASED_GUIDANCE", response.getBody().mode());
         verify(accessService).requireStudentAccess(auth, "stu-1");
+    }
+
+    @Test
+    void updateActivityStatusBlocksCrossStudentIdor() {
+        Authentication auth = new TestingAuthenticationToken("other@schoola.edu", "pw", "ROLE_STUDENT");
+        StudyActivity existing = new StudyActivity();
+        existing.setId("act-1");
+        existing.setStudentId("stu-1");
+        when(learningPlanService.getActivityById("act-1")).thenReturn(existing);
+        doThrow(ApiException.forbidden("Access denied")).when(accessService).requireStudentAccess(auth, "stu-1");
+
+        assertThrows(ApiException.class, () -> controller.updateActivityStatus("act-1", "COMPLETED", auth));
+        verify(learningPlanService, never()).updateActivityStatus(any(), any());
+    }
+
+    @Test
+    void updateGoalStatusBlocksCrossStudentIdor() {
+        Authentication auth = new TestingAuthenticationToken("other@schoola.edu", "pw", "ROLE_STUDENT");
+        LearningGoal existing = new LearningGoal();
+        existing.setId("goal-1");
+        existing.setStudentId("stu-1");
+        when(learningPlanService.getGoalById("goal-1")).thenReturn(existing);
+        doThrow(ApiException.forbidden("Access denied")).when(accessService).requireStudentAccess(auth, "stu-1");
+
+        assertThrows(ApiException.class, () -> controller.updateGoalStatus("goal-1", "COMPLETED", auth));
+        verify(learningPlanService, never()).updateGoalStatus(any(), any());
+    }
+
+    @Test
+    void rescheduleActivityBlocksCrossStudentIdor() {
+        Authentication auth = new TestingAuthenticationToken("other@schoola.edu", "pw", "ROLE_STUDENT");
+        StudyActivity existing = new StudyActivity();
+        existing.setId("act-1");
+        existing.setStudentId("stu-1");
+        when(learningPlanService.getActivityById("act-1")).thenReturn(existing);
+        doThrow(ApiException.forbidden("Access denied")).when(accessService).requireStudentAccess(auth, "stu-1");
+
+        assertThrows(ApiException.class, () -> controller.rescheduleActivity("act-1", LocalDate.of(2026, 12, 30), auth));
+        verify(learningPlanService, never()).rescheduleActivity(any(), any());
     }
 }

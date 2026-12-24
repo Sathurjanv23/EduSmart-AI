@@ -82,7 +82,10 @@ public class LearningPlanController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
     public ResponseEntity<StudyActivity> updateActivityStatus(
             @PathVariable String activityId,
-            @RequestParam String status) {
+            @RequestParam String status,
+            Authentication authentication) {
+        StudyActivity existing = learningPlanService.getActivityById(activityId);
+        accessService.requireStudentAccess(authentication, existing.getStudentId());
         return ResponseEntity.ok(learningPlanService.updateActivityStatus(activityId, status));
     }
 
@@ -90,7 +93,10 @@ public class LearningPlanController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
     public ResponseEntity<LearningGoal> updateGoalStatus(
             @PathVariable String goalId,
-            @RequestParam String status) {
+            @RequestParam String status,
+            Authentication authentication) {
+        LearningGoal existing = learningPlanService.getGoalById(goalId);
+        accessService.requireStudentAccess(authentication, existing.getStudentId());
         return ResponseEntity.ok(learningPlanService.updateGoalStatus(goalId, status));
     }
 
@@ -98,7 +104,10 @@ public class LearningPlanController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
     public ResponseEntity<StudyActivity> rescheduleActivity(
             @PathVariable String activityId,
-            @RequestParam java.time.LocalDate scheduledDate) {
+            @RequestParam java.time.LocalDate scheduledDate,
+            Authentication authentication) {
+        StudyActivity existing = learningPlanService.getActivityById(activityId);
+        accessService.requireStudentAccess(authentication, existing.getStudentId());
         return ResponseEntity.ok(learningPlanService.rescheduleActivity(activityId, scheduledDate));
     }
 

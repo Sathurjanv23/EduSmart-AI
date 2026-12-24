@@ -218,6 +218,16 @@ public class LearningPlanService {
         return activityRepository.save(activity);
     }
 
+    public void deleteGoal(String goalId) {
+        LearningGoal goal = getGoalById(goalId);
+        goalRepository.delete(goal);
+    }
+
+    public void deleteActivity(String activityId) {
+        StudyActivity activity = getActivityById(activityId);
+        activityRepository.delete(activity);
+    }
+
     public StudyAssistantResponse askStudyAssistant(String studentId, StudyAssistantRequest request) {
         if (request == null || request.prompt() == null || request.prompt().isBlank()) {
             throw ApiException.badRequest("INVALID_PROMPT", "Study assistant prompt is required.");

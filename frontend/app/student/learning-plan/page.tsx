@@ -26,6 +26,12 @@ export default function StudentLearningPlanPage() {
   const [goalTitle, setGoalTitle] = useState('');
   const [savingGoal, setSavingGoal] = useState(false);
 
+  const [activitySubject, setActivitySubject] = useState('');
+  const [activityTitle, setActivityTitle] = useState('');
+  const [activityDate, setActivityDate] = useState('');
+  const [activityMinutes, setActivityMinutes] = useState(45);
+  const [savingActivity, setSavingActivity] = useState(false);
+
   const [assistantPrompt, setAssistantPrompt] = useState('');
   const [assistantReply, setAssistantReply] = useState<StudyAssistantResponse | null>(null);
   const [asking, setAsking] = useState(false);
@@ -108,6 +114,37 @@ export default function StudentLearningPlanPage() {
     setGoals((prev) => prev.map((g) => (g.id === updated.id ? updated : g)));
   };
 
+  const handleCreateActivity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!studentId || !activitySubject.trim() || !activityTitle.trim()) return;
+    setSavingActivity(true);
+    try {
+      const created = await learningPlanService.createActivity(studentId, {
+        subject: activitySubject.trim(),
+        title: activityTitle.trim(),
+        scheduledDate: activityDate || undefined,
+        estimatedMinutes: activityMinutes,
+      });
+      setActivities((prev) => [...prev, created]);
+      setActivitySubject('');
+      setActivityTitle('');
+      setActivityDate('');
+      setActivityMinutes(45);
+    } finally {
+      setSavingActivity(false);
+    }
+  };
+
+  const handleDeleteActivity = async (activityId: string) => {
+    await learningPlanService.deleteActivity(activityId);
+    setActivities((prev) => prev.filter((a) => a.id !== activityId));
+  };
+
+  const handleDeleteGoal = async (goalId: string) => {
+    await learningPlanService.deleteGoal(goalId);
+    setGoals((prev) => prev.filter((g) => g.id !== goalId));
+  };
+
   const handleAskAssistant = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!studentId || !assistantPrompt.trim()) return;
@@ -177,6 +214,45 @@ export default function StudentLearningPlanPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
           <h2 className="text-lg font-semibold text-slate-900">Study Activities</h2>
+          <form onSubmit={(e) => void handleCreateActivity(e)} className="flex flex-wrap gap-2">
+            <input
+              value={activitySubject}
+              onChange={(e) => setActivitySubject(e.target.value)}
+              placeholder="Subject"
+              required
+              className="flex-1 min-w-[120px] rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+            />
+            <input
+              value={activityTitle}
+              onChange={(e) => setActivityTitle(e.target.value)}
+              placeholder="Study session title"
+              required
+              className="flex-1 min-w-[160px] rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+            />
+            <input
+              type="date"
+              aria-label="Custom study session date"
+              value={activityDate}
+              onChange={(e) => setActivityDate(e.target.value)}
+              className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+            />
+            <input
+              type="number"
+              min={5}
+              max={300}
+              aria-label="Estimated minutes"
+              value={activityMinutes}
+              onChange={(e) => setActivityMinutes(Number(e.target.value) || 45)}
+              className="w-20 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+            />
+            <button
+              type="submit"
+              disabled={savingActivity}
+              className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            >
+              {savingActivity ? 'Adding...' : 'Add Session'}
+            </button>
+          </form>
           {activities.length === 0 ? (
             <p className="text-sm text-slate-500">No study activities scheduled yet.</p>
           ) : (
@@ -216,6 +292,14 @@ export default function StudentLearningPlanPage() {
                       }`}
                     >
                       {activity.status}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${activity.title}`}
+                      onClick={() => void handleDeleteActivity(activity.id)}
+                      className="rounded-lg border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                    >
+                      Delete
                     </button>
                   </div>
                 </li>
@@ -261,17 +345,27 @@ export default function StudentLearningPlanPage() {
                       {goal.subject} · {goal.priority} · {goal.status}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleCompleteGoal(goal)}
-                    className={`rounded-lg px-3 py-1 text-xs font-medium ${
-                      goal.status === 'COMPLETED'
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                    }`}
-                  >
-                    {goal.status === 'COMPLETED' ? 'Completed' : 'Mark Complete'}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleCompleteGoal(goal)}
+                      className={`rounded-lg px-3 py-1 text-xs font-medium ${
+                        goal.status === 'COMPLETED'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      }`}
+                    >
+                      {goal.status === 'COMPLETED' ? 'Completed' : 'Mark Complete'}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${goal.title}`}
+                      onClick={() => void handleDeleteGoal(goal.id)}
+                      className="rounded-lg border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>

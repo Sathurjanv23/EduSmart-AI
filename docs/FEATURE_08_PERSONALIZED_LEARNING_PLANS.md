@@ -19,6 +19,7 @@ All capabilities integrate directly with existing academic records (`Performance
 | :--- | :--- | :--- | :--- |
 | `POST` | `/students/{studentId}/generate` | `ADMIN`, `TEACHER`, `STUDENT` | `AcademicAccessService.requireStudentAccess`, supersedes prior `ACTIVE` plans while preserving `COMPLETED` activities |
 | `GET` | `/students/{studentId}` | `ADMIN`, `TEACHER`, `STUDENT`, `PARENT` | `requireStudentAccess` + `TenantContext` scoping |
+| `PATCH` | `/{planId}/weekly-hours` | `ADMIN`, `TEACHER`, `STUDENT` | Tenant-scoped lookup + `requireStudentAccess(owner)` + range validation (`1..40`) |
 | `POST` | `/students/{studentId}/goals` | `ADMIN`, `TEACHER`, `STUDENT` | `requireStudentAccess` + `@Valid LearningGoalRequest` |
 | `GET` | `/students/{studentId}/goals` | `ADMIN`, `TEACHER`, `STUDENT`, `PARENT` | `requireStudentAccess` + `TenantContext` scoping |
 | `PATCH` | `/goals/{goalId}/status` | `ADMIN`, `TEACHER`, `STUDENT` | Tenant-scoped lookup + `requireStudentAccess(owner)` + allowlisted status validation |
@@ -33,7 +34,7 @@ All capabilities integrate directly with existing academic records (`Performance
 
 ## 4. Frontend Integration
 - **Client Service:** `frontend/app/services/learningPlanService.ts` (+ Vitest suite `learningPlanService.test.ts`).
-- **Student Workspace:** `frontend/app/student/learning-plan/page.tsx` — plan generation, goal creation & completion toggle, weekly planner with `+1 Day` and `<input type="date">` rescheduling, activity completion, and study assistant.
+- **Student Workspace:** `frontend/app/student/learning-plan/page.tsx` — plan generation, inline weekly hours target editing (`Save Hours`), goal creation, completion toggle & deletion, custom study session scheduling, weekly planner with `+1 Day` and `<input type="date">` rescheduling, activity completion & deletion, and study assistant.
 - **Teacher Engagement View:** `frontend/app/teacher/learning-plans/page.tsx` — class-level student learning plan oversight.
 - **Parent Portal:** `frontend/app/parent/portal/page.tsx` — read-only linked-child learning plan, goals, and study activities summary.
 - **Admin Dashboard:** `frontend/app/admin/dashboard/page.tsx` — school-wide active plans, goal completion, and activity completion metrics.

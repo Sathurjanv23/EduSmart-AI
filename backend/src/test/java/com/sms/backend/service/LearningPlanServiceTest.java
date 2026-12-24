@@ -221,4 +221,22 @@ class LearningPlanServiceTest {
         verify(goalRepository, never()).delete(any());
         verify(activityRepository, never()).delete(any());
     }
+
+    @Test
+    void updateWeeklyHoursValidatesRangeAndTenantIsolation() {
+        assertThrows(ApiException.class, () -> learningPlanService.updateWeeklyHours("plan-1", 0));
+        assertThrows(ApiException.class, () -> learningPlanService.updateWeeklyHours("plan-1", 41));
+
+        TenantContext.setSchoolId("school-a");
+        LearningPlan plan = new LearningPlan();
+        plan.setId("plan-1");
+        plan.setSchoolId("school-a");
+        plan.setWeeklyHoursTarget(6);
+        when(planRepository.findByIdAndSchoolId("plan-1", "school-a")).thenReturn(Optional.of(plan));
+        when(planRepository.save(any(LearningPlan.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        LearningPlan updated = learningPlanService.updateWeeklyHours("plan-1", 10);
+        assertEquals(10, updated.getWeeklyHoursTarget());
+        verify(planRepository, never()).findById("plan-1");
+    }
 }

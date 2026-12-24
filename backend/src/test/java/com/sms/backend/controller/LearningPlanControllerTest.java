@@ -140,4 +140,17 @@ class LearningPlanControllerTest {
         verify(learningPlanService, never()).deleteGoal(any());
         verify(learningPlanService, never()).deleteActivity(any());
     }
+
+    @Test
+    void updateWeeklyHoursBlocksCrossStudentIdor() {
+        Authentication auth = new TestingAuthenticationToken("other@schoola.edu", "pw", "ROLE_STUDENT");
+        LearningPlan plan = new LearningPlan();
+        plan.setId("plan-1");
+        plan.setStudentId("stu-1");
+        when(learningPlanService.getPlanById("plan-1")).thenReturn(plan);
+        doThrow(ApiException.forbidden("Access denied")).when(accessService).requireStudentAccess(auth, "stu-1");
+
+        assertThrows(ApiException.class, () -> controller.updateWeeklyHours("plan-1", 10, auth));
+        verify(learningPlanService, never()).updateWeeklyHours(any(), anyInt());
+    }
 }

@@ -51,6 +51,17 @@ public class LearningPlanController {
         return ResponseEntity.ok(learningPlanService.getPlansForStudent(studentId));
     }
 
+    @PatchMapping("/{planId}/weekly-hours")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
+    public ResponseEntity<LearningPlan> updateWeeklyHours(
+            @PathVariable String planId,
+            @RequestParam int weeklyHours,
+            Authentication authentication) {
+        LearningPlan existing = learningPlanService.getPlanById(planId);
+        accessService.requireStudentAccess(authentication, existing.getStudentId());
+        return ResponseEntity.ok(learningPlanService.updateWeeklyHours(planId, weeklyHours));
+    }
+
     @PostMapping("/students/{studentId}/goals")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
     public ResponseEntity<LearningGoal> createGoal(

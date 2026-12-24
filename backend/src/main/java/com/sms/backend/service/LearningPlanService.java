@@ -155,6 +155,24 @@ public class LearningPlanService {
                 : activityRepository.findByStudentIdOrderByScheduledDateAsc(studentId);
     }
 
+    public LearningPlan getPlanById(String planId) {
+        String schoolId = TenantContext.getSchoolId();
+        return (schoolId != null
+                ? planRepository.findByIdAndSchoolId(planId, schoolId)
+                : planRepository.findById(planId))
+                .orElseThrow(() -> ApiException.notFound("Learning plan"));
+    }
+
+    public LearningPlan updateWeeklyHours(String planId, int weeklyHours) {
+        if (weeklyHours < 1 || weeklyHours > 40) {
+            throw ApiException.badRequest("INVALID_WEEKLY_HOURS", "Weekly study hours target must be between 1 and 40.");
+        }
+        LearningPlan plan = getPlanById(planId);
+        plan.setWeeklyHoursTarget(weeklyHours);
+        plan.setUpdatedAt(Instant.now());
+        return planRepository.save(plan);
+    }
+
     public StudyActivity getActivityById(String activityId) {
         String schoolId = TenantContext.getSchoolId();
         return (schoolId != null

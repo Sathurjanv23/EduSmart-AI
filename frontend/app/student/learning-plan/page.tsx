@@ -91,10 +91,13 @@ export default function StudentLearningPlanPage() {
     setActivities((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
   };
 
-  const handleRescheduleActivity = async (activity: StudyActivity) => {
-    const base = new Date(activity.scheduledDate || Date.now());
-    base.setDate(base.getDate() + 1);
-    const nextDate = base.toISOString().slice(0, 10);
+  const handleRescheduleActivity = async (activity: StudyActivity, targetDate?: string) => {
+    let nextDate = targetDate;
+    if (!nextDate) {
+      const base = new Date(activity.scheduledDate || Date.now());
+      base.setDate(base.getDate() + 1);
+      nextDate = base.toISOString().slice(0, 10);
+    }
     const updated = await learningPlanService.rescheduleActivity(activity.id, nextDate);
     setActivities((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
   };
@@ -187,6 +190,15 @@ export default function StudentLearningPlanPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
+                    <input
+                      type="date"
+                      aria-label={`Reschedule ${activity.title}`}
+                      value={activity.scheduledDate}
+                      onChange={(e) => {
+                        if (e.target.value) void handleRescheduleActivity(activity, e.target.value);
+                      }}
+                      className="rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-600"
+                    />
                     <button
                       type="button"
                       onClick={() => void handleRescheduleActivity(activity)}

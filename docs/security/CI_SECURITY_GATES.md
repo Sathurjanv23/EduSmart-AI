@@ -112,7 +112,7 @@ As of November 2026, the dependency baselines across the three tiers are:
 - Upgraded `spring-framework.version` to `6.2.19`.
 - Trivy dependency scan (`aquasecurity/trivy-action@v0.36.0`) enforces a **blocking gate (`exit-code: 1`)** against Critical vulnerabilities in the Maven dependency tree.
 - Migrated CI action from deprecated `actions/setup-java@v4` to `actions/setup-java@v5`.
-- Verified non-exploitable framework exceptions (`CVE-2026-47884`, `CVE-2026-47890`, `CVE-2026-59414`) documented in Section 5 and scoped in `.trivyignore`.
+- Verified non-exploitable framework exceptions (`CVE-2026-47884`, `CVE-2026-47890`, `CVE-2026-59414`, `CVE-2026-59313`) documented in Section 5 and scoped in `.trivyignore`.
 - December 2026: upgraded `tomcat.version` to `10.1.63`, resolving CVE-2026-118028 (RewriteValve `[F]`/`[G]`/`[R]` execution-after-redirect, fixed in `10.1.62`).
 
 ### 4.3 Frontend (`frontend`)
@@ -149,6 +149,7 @@ When a scanner reports a finding that is determined to be a false positive or no
 | **CVE-2026-47884** | `org.springframework:spring-webmvc` | `6.2.19` (inherited from parent) | `7.0.9` | **Unreachable Attack Surface**: The vulnerability requires dynamic XSLT stylesheet evaluation via Spring's `XsltView`. CampusCore is architected entirely as a headless REST API utilizing `@RestController` and Jackson JSON serialization (`MappingJackson2HttpMessageConverter`). No XSLT views, view resolvers, or template engines are present or reachable. |
 | **CVE-2026-47890** | `org.springframework:spring-webmvc` | `6.2.19` (inherited from parent) | `7.0.9` | **Unreachable Attack Surface**: The vulnerability involves stream corruption during Server-Sent Events (SSE) combined with view-rendering contexts. CampusCore does not implement Server-Sent Events or SSE view streaming. |
 | **CVE-2026-59414** | `org.springframework.boot:spring-boot-autoconfigure`, `spring-boot-actuator-autoconfigure` | `3.5.13` | `3.5.18` (commercial only), `4.0.10` / `4.1.3` (OSS) | **Unreachable Attack Surface**: The bypass affects request matchers created by Spring Boot's `EndpointRequest` / `PathRequest` helpers when paths carry trailing slashes. `SecurityConfig` uses only explicit string `requestMatchers`; no `EndpointRequest` or `PathRequest` usage exists in `backend/src`. Actuator exposure is limited to `health,info`, which are intentionally public. Remove the exception when the Spring Boot 4.x migration lands. Next review: 2027-03-24. |
+| **CVE-2026-59313** | `org.springframework:spring-webmvc` | `6.2.19` | `6.2.20` (not yet on Maven Central), `7.0.9` | **Unreachable Attack Surface**: CRLF injection in Server-Sent Events produced via the functional web framework (`RouterFunction` / `ServerResponse.sse()`). `backend/src` has no `RouterFunction`, `ServerResponse`, `SseEmitter` or `text/event-stream` usage. Bump `spring-framework.version` to `6.2.20` once published. Next review: 2027-03-24. |
 
 ---
 

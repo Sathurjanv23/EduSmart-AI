@@ -153,15 +153,22 @@ public class LearningPlanService {
                 .orElseThrow(() -> ApiException.notFound("Learning goal"));
     }
 
-    public StudyActivity updateActivityStatus(String activityId, String status) {
-        String schoolId = TenantContext.getSchoolId();
-        StudyActivity activity = (schoolId != null
-                ? activityRepository.findByIdAndSchoolId(activityId, schoolId)
-                : activityRepository.findById(activityId))
-                .orElseThrow(() -> ApiException.notFound("Study activity"));
+    private static final java.util.Set<String> ALLOWED_ACTIVITY_STATUSES =
+            java.util.Set.of("PLANNED", "IN_PROGRESS", "COMPLETED", "SKIPPED", "RESCHEDULED");
+    private static final java.util.Set<String> ALLOWED_GOAL_STATUSES =
+            java.util.Set.of("ACTIVE", "COMPLETED", "PAUSED", "CANCELLED");
 
-        activity.setStatus(status.trim().toUpperCase());
-        if ("COMPLETED".equalsIgnoreCase(status.trim())) {
+    public StudyActivity updateActivityStatus(String activityId, String status) {
+        if (status == null || status.isBlank()) {
+            throw ApiException.badRequest("INVALID_STATUS", "Activity status is required.");
+        }
+        String normalized = status.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!ALLOWED_ACTIVITY_STATUSES.contains(normalized)) {
+            throw ApiException.badRequest("INVALID_STATUS", "Unsupported study activity status: " + status);
+        }
+        StudyActivity activity = getActivityById(activityId);
+        activity.setStatus(normalized);
+        if ("COMPLETED".equals(normalized)) {
             activity.setCompletedAt(LocalDateTime.now());
         }
         activity.setUpdatedAt(LocalDateTime.now());
@@ -169,24 +176,24 @@ public class LearningPlanService {
     }
 
     public LearningGoal updateGoalStatus(String goalId, String status) {
-        String schoolId = TenantContext.getSchoolId();
-        LearningGoal goal = (schoolId != null
-                ? goalRepository.findByIdAndSchoolId(goalId, schoolId)
-                : goalRepository.findById(goalId))
-                .orElseThrow(() -> ApiException.notFound("Learning goal"));
-
-        goal.setStatus(status.trim().toUpperCase());
+        if (status == null || status.isBlank()) {
+            throw ApiException.badRequest("INVALID_STATUS", "Goal status is required.");
+        }
+        String normalized = status.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!ALLOWED_GOAL_STATUSES.contains(normalized)) {
+            throw ApiException.badRequest("INVALID_STATUS", "Unsupported learning goal status: " + status);
+        }
+        LearningGoal goal = getGoalById(goalId);
+        goal.setStatus(normalized);
         goal.setUpdatedAt(LocalDateTime.now());
         return goalRepository.save(goal);
     }
 
     public StudyActivity rescheduleActivity(String activityId, LocalDate newDate) {
-        String schoolId = TenantContext.getSchoolId();
-        StudyActivity activity = (schoolId != null
-                ? activityRepository.findByIdAndSchoolId(activityId, schoolId)
-                : activityRepository.findById(activityId))
-                .orElseThrow(() -> ApiException.notFound("Study activity"));
-
+        if (newDate == null) {
+            throw ApiException.badRequest("INVALID_DATE", "Scheduled date is required.");
+        }
+        StudyActivity activity = getActivityById(activityId);
         activity.setScheduledDate(newDate);
         activity.setStatus("RESCHEDULED");
         activity.setUpdatedAt(LocalDateTime.now());

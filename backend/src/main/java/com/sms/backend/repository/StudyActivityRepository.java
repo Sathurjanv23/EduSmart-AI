@@ -13,4 +13,5 @@ public interface StudyActivityRepository extends MongoRepository<StudyActivity, 
     List<StudyActivity> findByStudentIdOrderByScheduledDateAsc(String studentId);
     List<StudyActivity> findByStudentIdAndSchoolIdOrderByScheduledDateAsc(String studentId, String schoolId);
     List<StudyActivity> findByPlanIdAndSchoolIdOrderByScheduledDateAsc(String planId, String schoolId);
+    List<StudyActivity> findBySchoolId(String schoolId);
 }

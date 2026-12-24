@@ -5,6 +5,7 @@ import com.sms.backend.dto.StudyAssistantRequest;
 import com.sms.backend.dto.StudyAssistantResponse;
 import com.sms.backend.exception.ApiException;
 import com.sms.backend.model.AcademicRiskLevel;
+import com.sms.backend.model.LearningGoal;
 import com.sms.backend.model.LearningPlan;
 import com.sms.backend.model.StudyActivity;
 import com.sms.backend.repository.LearningGoalRepository;
@@ -123,5 +124,32 @@ class LearningPlanServiceTest {
     void rescheduleActivityRejectsNullDate() {
         assertThrows(ApiException.class, () -> learningPlanService.rescheduleActivity("act-1", null));
         verify(activityRepository, never()).save(any());
+    }
+
+    @Test
+    void getSchoolLearningAnalyticsUsesTenantScopedRepositoryQueries() {
+        TenantContext.setSchoolId("school-a");
+        LearningPlan plan = new LearningPlan();
+        plan.setSchoolId("school-a");
+        LearningGoal completedGoal = new LearningGoal();
+        completedGoal.setSchoolId("school-a");
+        completedGoal.setStatus("COMPLETED");
+        StudyActivity completedAct = new StudyActivity();
+        completedAct.setSchoolId("school-a");
+        completedAct.setStatus("COMPLETED");
+
+        when(planRepository.findBySchoolId("school-a")).thenReturn(List.of(plan));
+        when(goalRepository.findBySchoolId("school-a")).thenReturn(List.of(completedGoal));
+        when(activityRepository.findBySchoolId("school-a")).thenReturn(List.of(completedAct));
+
+        var analytics = learningPlanService.getSchoolLearningAnalytics();
+
+        assertEquals("school-a", analytics.schoolId());
+        assertEquals(1, analytics.totalPlans());
+        assertEquals(1, analytics.completedGoals());
+        assertEquals(1, analytics.completedActivities());
+        verify(planRepository, never()).findAll();
+        verify(goalRepository, never()).findAll();
+        verify(activityRepository, never()).findAll();
     }
 }

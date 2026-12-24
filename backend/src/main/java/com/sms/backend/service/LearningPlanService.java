@@ -214,13 +214,13 @@ public class LearningPlanService {
     public LearningAnalyticsResponse getSchoolLearningAnalytics() {
         String schoolId = TenantContext.getSchoolId();
         List<LearningPlan> plans = schoolId != null
-                ? planRepository.findAll().stream().filter(p -> schoolId.equals(p.getSchoolId())).toList()
+                ? planRepository.findBySchoolId(schoolId)
                 : planRepository.findAll();
         List<LearningGoal> goals = schoolId != null
-                ? goalRepository.findAll().stream().filter(g -> schoolId.equals(g.getSchoolId())).toList()
+                ? goalRepository.findBySchoolId(schoolId)
                 : goalRepository.findAll();
         List<StudyActivity> activities = schoolId != null
-                ? activityRepository.findAll().stream().filter(a -> schoolId.equals(a.getSchoolId())).toList()
+                ? activityRepository.findBySchoolId(schoolId)
                 : activityRepository.findAll();
 
         long completedGoals = goals.stream().filter(g -> "COMPLETED".equalsIgnoreCase(g.getStatus())).count();

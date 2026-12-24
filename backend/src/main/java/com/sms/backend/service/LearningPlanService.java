@@ -137,6 +137,22 @@ public class LearningPlanService {
                 : activityRepository.findByStudentIdOrderByScheduledDateAsc(studentId);
     }
 
+    public StudyActivity getActivityById(String activityId) {
+        String schoolId = TenantContext.getSchoolId();
+        return (schoolId != null
+                ? activityRepository.findByIdAndSchoolId(activityId, schoolId)
+                : activityRepository.findById(activityId))
+                .orElseThrow(() -> ApiException.notFound("Study activity"));
+    }
+
+    public LearningGoal getGoalById(String goalId) {
+        String schoolId = TenantContext.getSchoolId();
+        return (schoolId != null
+                ? goalRepository.findByIdAndSchoolId(goalId, schoolId)
+                : goalRepository.findById(goalId))
+                .orElseThrow(() -> ApiException.notFound("Learning goal"));
+    }
+
     public StudyActivity updateActivityStatus(String activityId, String status) {
         String schoolId = TenantContext.getSchoolId();
         StudyActivity activity = (schoolId != null

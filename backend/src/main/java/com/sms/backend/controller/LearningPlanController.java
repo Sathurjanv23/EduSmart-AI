@@ -2,6 +2,7 @@ package com.sms.backend.controller;
 
 import com.sms.backend.dto.LearningAnalyticsResponse;
 import com.sms.backend.dto.LearningGoalRequest;
+import com.sms.backend.dto.StudyActivityRequest;
 import com.sms.backend.dto.StudyAssistantRequest;
 import com.sms.backend.dto.StudyAssistantResponse;
 import com.sms.backend.model.LearningGoal;
@@ -67,6 +68,16 @@ public class LearningPlanController {
             Authentication authentication) {
         accessService.requireStudentAccess(authentication, studentId);
         return ResponseEntity.ok(learningPlanService.getGoalsForStudent(studentId));
+    }
+
+    @PostMapping("/students/{studentId}/activities")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
+    public ResponseEntity<StudyActivity> createActivity(
+            @PathVariable String studentId,
+            @Valid @RequestBody StudyActivityRequest request,
+            Authentication authentication) {
+        accessService.requireStudentAccess(authentication, studentId);
+        return ResponseEntity.ok(learningPlanService.createActivity(studentId, request));
     }
 
     @GetMapping("/students/{studentId}/activities")

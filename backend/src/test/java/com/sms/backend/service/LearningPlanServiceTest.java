@@ -1,6 +1,7 @@
 package com.sms.backend.service;
 
 import com.sms.backend.dto.AcademicInsightResponse;
+import com.sms.backend.dto.StudyActivityRequest;
 import com.sms.backend.dto.StudyAssistantRequest;
 import com.sms.backend.dto.StudyAssistantResponse;
 import com.sms.backend.exception.ApiException;
@@ -151,5 +152,25 @@ class LearningPlanServiceTest {
         verify(planRepository, never()).findAll();
         verify(goalRepository, never()).findAll();
         verify(activityRepository, never()).findAll();
+    }
+
+    @Test
+    void createActivitySavesTenantScopedCustomSession() {
+        AcademicInsightResponse insight = new AcademicInsightResponse(
+                "stu-1", "Alice", "school-a", "10-A", 75.0, 92.0,
+                1, 5, Map.of(), AcademicRiskLevel.NO_WARNING,
+                List.of(), List.of(), "COMPLETE", "On track.", Instant.now());
+        when(intelligenceService.evaluateStudent("stu-1")).thenReturn(insight);
+        when(activityRepository.save(any(StudyActivity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        StudyActivity saved = learningPlanService.createActivity(
+                "stu-1",
+                new StudyActivityRequest("Physics", "Kinematics drills", "Prepare for quiz", java.time.LocalDate.of(2026, 12, 28), 60));
+
+        assertEquals("school-a", saved.getSchoolId());
+        assertEquals("stu-1", saved.getStudentId());
+        assertEquals("Physics", saved.getSubject());
+        assertEquals(60, saved.getEstimatedMinutes());
+        assertEquals("PLANNED", saved.getStatus());
     }
 }

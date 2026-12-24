@@ -1,5 +1,6 @@
 package com.sms.backend.controller;
 
+import com.sms.backend.dto.StudyActivityRequest;
 import com.sms.backend.dto.StudyAssistantRequest;
 import com.sms.backend.dto.StudyAssistantResponse;
 import com.sms.backend.exception.ApiException;
@@ -103,5 +104,20 @@ class LearningPlanControllerTest {
 
         assertThrows(ApiException.class, () -> controller.rescheduleActivity("act-1", LocalDate.of(2026, 12, 30), auth));
         verify(learningPlanService, never()).rescheduleActivity(any(), any());
+    }
+
+    @Test
+    void createActivityEnforcesStudentAccess() {
+        Authentication auth = new TestingAuthenticationToken("student@schoola.edu", "pw", "ROLE_STUDENT");
+        StudyActivityRequest req = new StudyActivityRequest("Math", "Revision", "Practice", LocalDate.of(2026, 12, 29), 45);
+        StudyActivity created = new StudyActivity();
+        created.setId("act-9");
+        when(learningPlanService.createActivity("stu-1", req)).thenReturn(created);
+
+        ResponseEntity<StudyActivity> response = controller.createActivity("stu-1", req, auth);
+
+        assertEquals(200, response.getStatusCode().value());
+        assertEquals("act-9", response.getBody().getId());
+        verify(accessService).requireStudentAccess(auth, "stu-1");
     }
 }

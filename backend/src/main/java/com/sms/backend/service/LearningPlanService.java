@@ -3,6 +3,7 @@ package com.sms.backend.service;
 import com.sms.backend.dto.AcademicInsightResponse;
 import com.sms.backend.dto.LearningAnalyticsResponse;
 import com.sms.backend.dto.LearningGoalRequest;
+import com.sms.backend.dto.StudyActivityRequest;
 import com.sms.backend.dto.StudyAssistantRequest;
 import com.sms.backend.dto.StudyAssistantResponse;
 import com.sms.backend.exception.ApiException;
@@ -111,6 +112,23 @@ public class LearningPlanService {
         return schoolId != null
                 ? goalRepository.findByStudentIdAndSchoolIdOrderByCreatedAtDesc(studentId, schoolId)
                 : goalRepository.findByStudentIdOrderByCreatedAtDesc(studentId);
+    }
+
+    public StudyActivity createActivity(String studentId, StudyActivityRequest request) {
+        AcademicInsightResponse insight = intelligenceService.evaluateStudent(studentId);
+        StudyActivity activity = new StudyActivity();
+        activity.setSchoolId(insight.schoolId() != null ? insight.schoolId() : TenantContext.getSchoolId());
+        activity.setStudentId(studentId);
+        activity.setSubject(request.subject().trim());
+        activity.setTitle(request.title().trim());
+        activity.setPurpose(request.purpose() != null ? request.purpose().trim() : "Custom scheduled study session");
+        activity.setScheduledDate(request.scheduledDate() != null ? request.scheduledDate() : LocalDate.now());
+        int mins = request.estimatedMinutes() != null ? request.estimatedMinutes() : 45;
+        activity.setEstimatedMinutes(Math.max(5, Math.min(mins, 300)));
+        activity.setStatus("PLANNED");
+        activity.setCreatedAt(LocalDateTime.now());
+        activity.setUpdatedAt(LocalDateTime.now());
+        return activityRepository.save(activity);
     }
 
     public List<StudyActivity> getActivitiesForStudent(String studentId) {
